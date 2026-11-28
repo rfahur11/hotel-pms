@@ -1,0 +1,27 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireStaffRole } from '@/lib/auth';
+import { ValidationError } from '@/lib/errors';
+import { handleApiError } from '@/lib/http';
+import { checkOutBooking } from '@/services/pms';
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await requireStaffRole(['ADMIN', 'FRONT_DESK'], request);
+    const { id } = await context.params;
+    const bookingId = Number(id);
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      throw new ValidationError('Invalid booking id.');
+    }
+
+    const updated = await checkOutBooking({
+      bookingId,
+      actorUserId: session.userId,
+    });
+    return NextResponse.json({ booking: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

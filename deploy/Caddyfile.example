@@ -1,0 +1,15 @@
+# Caddy Reverse Proxy Example for *.weboz.my.id Demos & Client Custom Domains
+# Automatic Let's Encrypt HTTPS per subdomain
+
+hotel-a.weboz.my.id {
+    reverse_proxy hotel-a-app:3000
+}
+
+hotel-b.weboz.my.id {
+    reverse_proxy hotel-b-app:3000
+}
+
+# When Hotel A converts to a paying client with their own domain:
+# booking.hotela.com {
+#     reverse_proxy hotel-a-app:3000
+# }

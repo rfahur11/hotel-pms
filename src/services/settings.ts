@@ -1,0 +1,137 @@
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/db';
+import { auditLogs, hotelSettings } from '@/db/schema';
+import { NotFoundError, ValidationError } from '@/lib/errors';
+import { THEME_PRESETS, type ThemePreset } from '@/lib/themes';
+
+export { THEME_PRESETS, type ThemePreset };
+
+export const updateHotelSettingsSchema = z.object({
+  hotelName: z.string().trim().min(2).max(120),
+  tagline: z.string().trim().min(2).max(240),
+  address: z.string().trim().max(240).default(''),
+  phone: z.string().trim().max(40).default(''),
+  email: z.string().trim().email().or(z.literal('')).default(''),
+  logoUrl: z.string().trim().url().nullable().optional(),
+  heroImageUrl: z.string().trim().url().nullable().optional(),
+  themePreset: z.enum(THEME_PRESETS),
+  accentColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'accentColor must be a 6-digit hex color'),
+  arrivalCutoffHour: z.number().int().min(0).max(23),
+});
+
+export type UpdateHotelSettingsInput = z.infer<typeof updateHotelSettingsSchema>;
+
+export interface HotelSettingsDto {
+  id: number;
+  hotelName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  logoUrl: string | null;
+  heroImageUrl: string | null;
+  themePreset: ThemePreset;
+  accentColor: string;
+  arrivalCutoffHour: number;
+}
+
+export async function getHotelSettings(): Promise<HotelSettingsDto> {
+  const [row] = await db
+    .select()
+    .from(hotelSettings)
+    .where(eq(hotelSettings.id, 1));
+
+  if (!row) {
+    throw new NotFoundError('Hotel settings not initialized. Run db:seed.');
+  }
+
+  return {
+    id: row.id,
+    hotelName: row.hotelName,
+    tagline: row.tagline,
+    address: row.address,
+    phone: row.phone,
+    email: row.email,
+    logoUrl: row.logoUrl,
+    heroImageUrl: row.heroImageUrl,
+    themePreset: row.themePreset,
+    accentColor: row.accentColor,
+    arrivalCutoffHour: row.arrivalCutoffHour,
+  };
+}
+
+export async function updateHotelSettings(
+  rawInput: unknown,
+  actorUserId: number
+): Promise<HotelSettingsDto> {
+  const parsed = updateHotelSettingsSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+  const input = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .insert(hotelSettings)
+      .values({
+        id: 1,
+        hotelName: input.hotelName,
+        tagline: input.tagline,
+        address: input.address,
+        phone: input.phone,
+        email: input.email,
+        logoUrl: input.logoUrl ?? null,
+        heroImageUrl: input.heroImageUrl ?? null,
+        themePreset: input.themePreset,
+        accentColor: input.accentColor,
+        arrivalCutoffHour: input.arrivalCutoffHour,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: hotelSettings.id,
+        set: {
+          hotelName: input.hotelName,
+          tagline: input.tagline,
+          address: input.address,
+          phone: input.phone,
+          email: input.email,
+          logoUrl: input.logoUrl ?? null,
+          heroImageUrl: input.heroImageUrl ?? null,
+          themePreset: input.themePreset,
+          accentColor: input.accentColor,
+          arrivalCutoffHour: input.arrivalCutoffHour,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    await tx.insert(auditLogs).values({
+      actorUserId,
+      action: 'HOTEL_SETTINGS_UPDATED',
+      entityType: 'hotel_settings',
+      entityId: '1',
+      metadata: {
+        hotelName: updated.hotelName,
+        themePreset: updated.themePreset,
+        arrivalCutoffHour: updated.arrivalCutoffHour,
+      },
+    });
+
+    return {
+      id: updated.id,
+      hotelName: updated.hotelName,
+      tagline: updated.tagline,
+      address: updated.address,
+      phone: updated.phone,
+      email: updated.email,
+      logoUrl: updated.logoUrl,
+      heroImageUrl: updated.heroImageUrl,
+      themePreset: updated.themePreset,
+      accentColor: updated.accentColor,
+      arrivalCutoffHour: updated.arrivalCutoffHour,
+    };
+  });
+}
