@@ -87,10 +87,14 @@ export interface AvailableRoomTypeResult {
   id: number;
   slug: string;
   name: string;
+  category: string;
   description: string;
   baseRateCents: number;
+  sizeSqm: number;
+  bedType: string;
   maxGuests: number;
   amenities: string[];
+  images: string[];
   availableRooms: number;
   nightsCount: number;
   totalAmountCents: number;
@@ -114,7 +118,7 @@ export async function getAvailableRoomTypes(params: {
   const types = await db
     .select()
     .from(roomTypes)
-    .where(gte(roomTypes.maxGuests, guests));
+    .where(and(gte(roomTypes.maxGuests, guests), eq(roomTypes.isActive, true)));
 
   if (types.length === 0) return [];
 
@@ -166,10 +170,14 @@ export async function getAvailableRoomTypes(params: {
       id: rt.id,
       slug: rt.slug,
       name: rt.name,
+      category: rt.category,
       description: rt.description,
       baseRateCents: rt.baseRateCents,
+      sizeSqm: rt.sizeSqm,
+      bedType: rt.bedType,
       maxGuests: rt.maxGuests,
       amenities: rt.amenities,
+      images: rt.images,
       availableRooms,
       nightsCount,
       totalAmountCents: rt.baseRateCents * nightsCount,

@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, CheckCircle2, Plus, RefreshCw } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
@@ -35,6 +35,7 @@ interface FolioDetailPayload {
 
 function PmsFolioDetailContent() {
   const params = useParams<{ bookingId: string }>();
+  const router = useRouter();
   const bookingId = params.bookingId;
 
   const [loading, setLoading] = useState(true);
@@ -109,6 +110,7 @@ function PmsFolioDetailContent() {
     try {
       await fn();
       await loadDetail();
+      router.refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Operation failed.');
     } finally {

@@ -1,7 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, ExternalLink, Film, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  ExternalLink,
+  Film,
+  Play,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useLanguage } from '@/lib/i18n';
 import { getThemeTokens, type ThemePreset } from '@/lib/themes';
 
 interface SocialHighlight {
@@ -10,26 +24,65 @@ interface SocialHighlight {
   title: string;
   postUrl: string;
   embedUrl: string;
+  thumbnailUrl: string;
   caption: string;
+}
+
+interface ReelCardItem {
+  key: string;
+  platform: 'INSTAGRAM' | 'TIKTOK' | 'YOUTUBE';
+  title: string;
+  tag: string;
+  caption: string;
+  coverImage: string;
+  postUrl: string;
+  embedUrl: string;
 }
 
 interface SocialHighlightsSectionProps {
   themePreset?: ThemePreset;
 }
 
+function getYoutubeThumbnail(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes('youtu.be')) {
+      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
+      return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : null;
+    }
+    if (parsed.hostname.includes('youtube.com')) {
+      const shortsMatch = parsed.pathname.match(/\/shorts\/([^/?]+)/);
+      if (shortsMatch?.[1]) {
+        return `https://img.youtube.com/vi/${shortsMatch[1]}/hqdefault.jpg`;
+      }
+      const embedMatch = parsed.pathname.match(/\/embed\/([^/?]+)/);
+      if (embedMatch?.[1]) {
+        return `https://img.youtube.com/vi/${embedMatch[1]}/hqdefault.jpg`;
+      }
+      const v = parsed.searchParams.get('v');
+      return v ? `https://img.youtube.com/vi/${v}/hqdefault.jpg` : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function SocialHighlightsSection({
   themePreset,
 }: SocialHighlightsSectionProps) {
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<SocialHighlight[]>([]);
+  const [activeReel, setActiveReel] = useState<ReelCardItem | null>(null);
   const tokens = getThemeTokens(themePreset);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch('/api/social-highlights');
+        const res = await fetch('/api/social-highlights', { cache: 'no-store' });
         const json = await res.json();
         if (cancelled) return;
         if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
@@ -37,7 +90,7 @@ export function SocialHighlightsSection({
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error ? err.message : 'Failed to load social highlights.'
+            err instanceof Error ? err.message : 'Failed to load social highlights.',
           );
         }
       } finally {
@@ -54,30 +107,52 @@ export function SocialHighlightsSection({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/social-highlights');
+      const res = await fetch('/api/social-highlights', { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
       setHighlights(json.highlights ?? []);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to load social highlights.'
+        err instanceof Error ? err.message : 'Failed to load social highlights.',
       );
     } finally {
       setLoading(false);
     }
   }
 
+  if (!loading && !error && highlights.length === 0) {
+    return null;
+  }
+
+  const cards: ReelCardItem[] = highlights.slice(0, 4).map((dbItem) => {
+    const resolvedCover =
+      dbItem.thumbnailUrl ||
+      (dbItem.platform === 'YOUTUBE' ? getYoutubeThumbnail(dbItem.postUrl) : null) ||
+      '/images/paradise/ballroom.jpg';
+
+    return {
+      key: `db-${dbItem.id}`,
+      platform: dbItem.platform,
+      title: dbItem.title,
+      tag: dbItem.platform,
+      caption: dbItem.caption,
+      coverImage: resolvedCover,
+      postUrl: dbItem.postUrl,
+      embedUrl: dbItem.embedUrl,
+    };
+  });
+
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p
-            className={`text-xs font-semibold uppercase tracking-widest ${tokens.textSecondary}`}
+            className={`text-xs font-semibold uppercase tracking-[0.2em] ${tokens.textSecondary}`}
           >
-            Social Media Highlights
+            {t.homeSections.socialEyebrow}
           </p>
-          <h2 className={`mt-1 text-2xl font-semibold ${tokens.textPrimary}`}>
-            Reels & Video Tour
+          <h2 className={`mt-1 font-serif text-3xl font-semibold ${tokens.textPrimary}`}>
+            {t.homeSections.socialTitle}
           </h2>
         </div>
         <a
@@ -92,11 +167,11 @@ export function SocialHighlightsSection({
       </div>
 
       {loading && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {[1, 2, 3].map((i) => (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
+          {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className={`h-80 animate-pulse rounded-xl border ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
+              className={`aspect-[9/16] animate-pulse rounded-2xl border ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
             />
           ))}
         </div>
@@ -114,85 +189,89 @@ export function SocialHighlightsSection({
             className="inline-flex items-center gap-1 rounded border border-red-300 bg-white px-3 py-1 font-medium"
           >
             <RefreshCw className="h-3 w-3" />
-            Retry
+            {t.rooms.retry}
           </button>
         </div>
       )}
 
-      {!loading && !error && highlights.length === 0 && (
-        <div
-          className={`flex flex-col items-center justify-between gap-4 rounded-xl border p-6 sm:flex-row ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
-        >
-          <div className="flex items-center gap-3">
-            <Film className={`h-6 w-6 ${tokens.textSecondary}`} />
-            <div>
-              <p className={`text-sm font-semibold ${tokens.textPrimary}`}>
-                Watch room tours & event clips on Instagram
-              </p>
-              <p className={`text-xs ${tokens.textSecondary}`}>
-                Staff can add official Reel, TikTok, or YouTube links from Staff PMS → Social Videos.
-              </p>
-            </div>
-          </div>
-          <a
-            href="https://www.instagram.com/paradise_sidareja/"
-            target="_blank"
-            rel="noreferrer"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium ${tokens.primaryBtn}`}
-          >
-            Open @paradise_sidareja
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
-      )}
-
-      {!loading && !error && highlights.length > 0 && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {highlights.map((item) => (
-            <article
-              key={item.id}
-              className={`flex flex-col justify-between overflow-hidden rounded-xl border ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
+      {!loading && !error && cards.length > 0 && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
+          {cards.map((card) => (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => setActiveReel(card)}
+              className={`group relative aspect-[9/16] overflow-hidden rounded-2xl border text-left shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-lg ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
             >
-              <div className="aspect-[9/12] w-full bg-stone-950/5">
-                <iframe
-                  src={item.embedUrl}
-                  title={item.title}
-                  loading="lazy"
-                  allow="encrypted-media; picture-in-picture"
-                  className="h-full w-full border-0"
-                />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={card.coverImage}
+                alt={card.title}
+                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/15" />
+
+              <div className="absolute left-3 right-3 top-3 flex items-center justify-between">
+                <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-900">
+                  {card.tag}
+                </span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur-sm transition group-hover:scale-110 group-hover:bg-white group-hover:text-stone-900">
+                  <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                </span>
               </div>
 
-              <div className={`border-t p-4 ${tokens.surfaceBorder}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${tokens.chipBg}`}
-                  >
-                    {item.platform}
-                  </span>
-                  <a
-                    href={item.postUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`inline-flex items-center gap-1 text-xs font-medium ${tokens.textSecondary} hover:opacity-80`}
-                  >
-                    Original
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-                <h3 className={`mt-2 text-sm font-semibold ${tokens.textPrimary}`}>
-                  {item.title}
-                </h3>
-                {item.caption && (
-                  <p className={`mt-1 text-xs ${tokens.textSecondary}`}>
-                    {item.caption}
+              <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                <p className="font-serif text-lg font-semibold leading-snug">
+                  {card.title}
+                </p>
+                {card.caption && (
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-white/80">
+                    {card.caption}
                   </p>
                 )}
               </div>
-            </article>
+            </button>
           ))}
         </div>
       )}
+
+      <Dialog open={Boolean(activeReel)} onOpenChange={(open) => !open && setActiveReel(null)}>
+        <DialogContent className="sm:max-w-md">
+          {activeReel && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 font-serif text-xl">
+                  <Film className="h-4 w-4 text-primary" />
+                  {activeReel.title}
+                </DialogTitle>
+                <DialogDescription>{activeReel.caption}</DialogDescription>
+              </DialogHeader>
+
+              <div className="aspect-[9/14] w-full overflow-hidden rounded-xl border border-border bg-black">
+                <iframe
+                  src={activeReel.embedUrl}
+                  title={activeReel.title}
+                  className="h-full w-full border-0"
+                  allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <a
+                  href={activeReel.postUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                >
+                  Open on {activeReel.platform}
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

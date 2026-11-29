@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
 import { ValidationError } from '@/lib/errors';
@@ -24,6 +25,7 @@ export async function PATCH(request: NextRequest) {
       throw new ValidationError('Request body must be valid JSON.');
     }
     const settings = await updateHotelSettings(body, session.userId);
+    revalidatePath('/', 'layout');
     return NextResponse.json({ settings });
   } catch (err) {
     return handleApiError(err);

@@ -20,6 +20,18 @@ export const updateHotelSettingsSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'accentColor must be a 6-digit hex color'),
   arrivalCutoffHour: z.number().int().min(0).max(23),
+  arrivalCutoffTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/, 'arrivalCutoffTime must be HH:MM')
+    .optional(),
+  checkInTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/, 'checkInTime must be HH:MM')
+    .default('14:00'),
+  checkOutTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/, 'checkOutTime must be HH:MM')
+    .default('12:00'),
 });
 
 export type UpdateHotelSettingsInput = z.infer<typeof updateHotelSettingsSchema>;
@@ -36,6 +48,9 @@ export interface HotelSettingsDto {
   themePreset: ThemePreset;
   accentColor: string;
   arrivalCutoffHour: number;
+  arrivalCutoffTime: string;
+  checkInTime: string;
+  checkOutTime: string;
 }
 
 export async function getHotelSettings(): Promise<HotelSettingsDto> {
@@ -60,6 +75,9 @@ export async function getHotelSettings(): Promise<HotelSettingsDto> {
     themePreset: row.themePreset,
     accentColor: row.accentColor,
     arrivalCutoffHour: row.arrivalCutoffHour,
+    arrivalCutoffTime: row.arrivalCutoffTime,
+    checkInTime: row.checkInTime,
+    checkOutTime: row.checkOutTime,
   };
 }
 
@@ -72,6 +90,11 @@ export async function updateHotelSettings(
     throw new ValidationError(parsed.error.issues.map((i) => i.message).join('; '));
   }
   const input = parsed.data;
+
+  const resolvedCutoffTime =
+    input.arrivalCutoffTime ??
+    `${String(input.arrivalCutoffHour).padStart(2, '0')}:00`;
+  const resolvedCutoffHour = Number(resolvedCutoffTime.split(':')[0]);
 
   return db.transaction(async (tx) => {
     const [updated] = await tx
@@ -87,7 +110,10 @@ export async function updateHotelSettings(
         heroImageUrl: input.heroImageUrl ?? null,
         themePreset: input.themePreset,
         accentColor: input.accentColor,
-        arrivalCutoffHour: input.arrivalCutoffHour,
+        arrivalCutoffHour: resolvedCutoffHour,
+        arrivalCutoffTime: resolvedCutoffTime,
+        checkInTime: input.checkInTime,
+        checkOutTime: input.checkOutTime,
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
@@ -102,7 +128,10 @@ export async function updateHotelSettings(
           heroImageUrl: input.heroImageUrl ?? null,
           themePreset: input.themePreset,
           accentColor: input.accentColor,
-          arrivalCutoffHour: input.arrivalCutoffHour,
+          arrivalCutoffHour: resolvedCutoffHour,
+          arrivalCutoffTime: resolvedCutoffTime,
+          checkInTime: input.checkInTime,
+          checkOutTime: input.checkOutTime,
           updatedAt: new Date(),
         },
       })
@@ -132,6 +161,9 @@ export async function updateHotelSettings(
       themePreset: updated.themePreset,
       accentColor: updated.accentColor,
       arrivalCutoffHour: updated.arrivalCutoffHour,
+      arrivalCutoffTime: updated.arrivalCutoffTime,
+      checkInTime: updated.checkInTime,
+      checkOutTime: updated.checkOutTime,
     };
   });
 }

@@ -1,18 +1,54 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
+  Clock,
   Loader2,
   Palette,
   RefreshCw,
+  RotateCcw,
   Save,
 } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useLanguage } from '@/lib/i18n';
 import { THEME_PRESETS, THEME_PRESET_MAP, type ThemePreset } from '@/lib/themes';
+import { cn } from '@/lib/utils';
+
+const PRESET_SWATCHES: Record<
+  ThemePreset,
+  { bg: string; primary: string; surface: string; defaultAccent: string }
+> = {
+  'classic-stone': {
+    bg: '#FAFAF9',
+    primary: '#1C1917',
+    surface: '#E7E5E4',
+    defaultAccent: '#1C1917',
+  },
+  'tropical-resort': {
+    bg: '#FAF8F5',
+    primary: '#163F34',
+    surface: '#E5DDD0',
+    defaultAccent: '#163F34',
+  },
+  'urban-boutique': {
+    bg: '#F8FAFC',
+    primary: '#0F172A',
+    surface: '#CBD5E1',
+    defaultAccent: '#0F172A',
+  },
+};
 
 export default function PmsSettingsPage() {
+  const router = useRouter();
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -24,15 +60,17 @@ export default function PmsSettingsPage() {
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [themePreset, setThemePreset] = useState<ThemePreset>('classic-stone');
-  const [accentColor, setAccentColor] = useState('#1c1917');
-  const [arrivalCutoffHour, setArrivalCutoffHour] = useState(18);
+  const [themePreset, setThemePreset] = useState<ThemePreset>('tropical-resort');
+  const [accentColor, setAccentColor] = useState('#163F34');
+  const [arrivalCutoffTime, setArrivalCutoffTime] = useState('18:00');
+  const [checkInTime, setCheckInTime] = useState('14:00');
+  const [checkOutTime, setCheckOutTime] = useState('12:00');
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch('/api/pms/settings');
+        const res = await fetch('/api/pms/settings', { cache: 'no-store' });
         const json = await res.json();
         if (cancelled) return;
         if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
@@ -42,9 +80,14 @@ export default function PmsSettingsPage() {
         setAddress(s.address ?? '');
         setPhone(s.phone ?? '');
         setEmail(s.email ?? '');
-        setThemePreset(s.themePreset ?? 'classic-stone');
-        setAccentColor(s.accentColor ?? '#1c1917');
-        setArrivalCutoffHour(s.arrivalCutoffHour ?? 18);
+        setThemePreset(s.themePreset ?? 'tropical-resort');
+        setAccentColor(s.accentColor ?? '#163F34');
+        setArrivalCutoffTime(
+          s.arrivalCutoffTime ??
+            `${String(s.arrivalCutoffHour ?? 18).padStart(2, '0')}:00`,
+        );
+        setCheckInTime(s.checkInTime ?? '14:00');
+        setCheckOutTime(s.checkOutTime ?? '12:00');
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load settings.');
@@ -63,7 +106,7 @@ export default function PmsSettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/pms/settings');
+      const res = await fetch('/api/pms/settings', { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
       const s = json.settings;
@@ -72,9 +115,14 @@ export default function PmsSettingsPage() {
       setAddress(s.address ?? '');
       setPhone(s.phone ?? '');
       setEmail(s.email ?? '');
-      setThemePreset(s.themePreset ?? 'classic-stone');
-      setAccentColor(s.accentColor ?? '#1c1917');
-      setArrivalCutoffHour(s.arrivalCutoffHour ?? 18);
+      setThemePreset(s.themePreset ?? 'tropical-resort');
+      setAccentColor(s.accentColor ?? '#163F34');
+      setArrivalCutoffTime(
+        s.arrivalCutoffTime ??
+          `${String(s.arrivalCutoffHour ?? 18).padStart(2, '0')}:00`,
+      );
+      setCheckInTime(s.checkInTime ?? '14:00');
+      setCheckOutTime(s.checkOutTime ?? '12:00');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load settings.');
     } finally {
@@ -87,6 +135,7 @@ export default function PmsSettingsPage() {
     setSaving(true);
     setSaveMessage(null);
     setSaveError(null);
+    const cutoffHour = Number(arrivalCutoffTime.split(':')[0]) || 18;
     try {
       const res = await fetch('/api/pms/settings', {
         method: 'PATCH',
@@ -99,213 +148,335 @@ export default function PmsSettingsPage() {
           email,
           themePreset,
           accentColor,
-          arrivalCutoffHour: Number(arrivalCutoffHour),
+          arrivalCutoffHour: cutoffHour,
+          arrivalCutoffTime,
+          checkInTime,
+          checkOutTime,
         }),
       });
       const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json?.message ?? `Failed with HTTP ${res.status}`);
-      }
-      setSaveMessage('Hotel branding and theme updated.');
+      if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
+      setSaveMessage(t.pmsSettings.savedMsg);
+      router.refresh();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Update failed.');
+      setSaveError(err instanceof Error ? err.message : 'Failed to save settings.');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
       <PmsNav />
       <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
-        <div>
-          <h1 className="text-xl font-semibold">Hotel Branding & Theme Settings</h1>
-          <p className="text-xs text-stone-500">
-            Admin only. Controls public storefront identity, theme preset, and pay-at-hotel cutoff.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-semibold text-slate-900">
+              {t.pmsSettings.title}
+            </h1>
+            <p className="text-xs text-slate-600">{t.pmsSettings.subtitle}</p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void reloadSettings()}
+              className="gap-1.5 border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {t.pmsSettings.refresh}
+            </Button>
+            <Button
+              type="submit"
+              form="pms-settings-form"
+              size="sm"
+              disabled={saving || loading}
+              className="gap-1.5 bg-[#133C2D] text-white hover:bg-[#0F3024]"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              {t.pmsSettings.saveBtn}
+            </Button>
+          </div>
         </div>
 
         {loading && (
-          <div className="h-72 animate-pulse rounded-xl border border-stone-200 bg-white" />
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-44 animate-pulse rounded-xl border border-slate-200 bg-white"
+              />
+            ))}
+          </div>
         )}
 
         {!loading && error && (
-          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4" />
+          <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-5">
+            <div className="flex items-center gap-2.5 text-xs text-rose-800">
+              <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void reloadSettings()}
-              className="inline-flex items-center gap-1 rounded border border-red-300 bg-white px-3 py-1 font-medium"
+              className="border-rose-300 bg-white text-rose-800 hover:bg-rose-100"
             >
-              <RefreshCw className="h-3 w-3" />
-              Retry
-            </button>
+              {t.pmsSettings.retry}
+            </Button>
           </div>
         )}
 
         {!loading && !error && (
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-6 rounded-xl border border-stone-200 bg-white p-6"
-          >
-            {saveError && (
-              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{saveError}</span>
-              </div>
-            )}
-
+          <form id="pms-settings-form" onSubmit={handleSubmit} className="space-y-6">
             {saveMessage && (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-medium text-emerald-900">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                 <span>{saveMessage}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Hotel Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  value={hotelName}
-                  onChange={(e) => setHotelName(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
+            {saveError && (
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-900">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-700" />
+                <span>{saveError}</span>
               </div>
+            )}
 
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Pay-at-Hotel Cutoff Hour (0–23 WIB)
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={0}
-                  max={23}
-                  value={arrivalCutoffHour}
-                  onChange={(e) => setArrivalCutoffHour(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
-                />
-              </div>
-            </div>
+            {/* Card 1: Hotel Identity & Contact Details */}
+            <Card className="border-slate-200 bg-white shadow-2xs">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <Building2 className="h-4 w-4 text-emerald-700" />
+                  {t.pmsSettings.card1Title}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-name">{t.pmsSettings.hotelName}</Label>
+                  <Input
+                    id="set-name"
+                    required
+                    value={hotelName}
+                    onChange={(e) => setHotelName(e.target.value)}
+                    placeholder="Hotel Paradise Sidareja"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-medium text-stone-700">
-                Hero Tagline
-              </label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-              />
-            </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-tagline">{t.pmsSettings.heroTagline}</Label>
+                  <Input
+                    id="set-tagline"
+                    required
+                    value={tagline}
+                    onChange={(e) => setTagline(e.target.value)}
+                    placeholder="Comfort Stay & Event Ballroom in the Heart of Sidareja"
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Contact Email
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Contact Phone
-                </label>
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-700">
-                  Accent Hex
-                </label>
-                <input
-                  type="text"
-                  required
-                  pattern="^#[0-9a-fA-F]{6}$"
-                  value={accentColor}
-                  onChange={(e) => setAccentColor(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
-                />
-              </div>
-            </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-phone">{t.pmsSettings.whatsappNumber}</Label>
+                  <Input
+                    id="set-phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+62 813-9534-3349"
+                    className="font-mono text-xs"
+                  />
+                  <p className="text-[11px] text-slate-600">
+                    {t.pmsSettings.whatsappHelper}
+                  </p>
+                </div>
 
-            <div>
-              <label className="block text-xs font-medium text-stone-700">
-                Address
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-              />
-            </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-email">{t.pmsSettings.contactEmail}</Label>
+                  <Input
+                    id="set-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="reservasi@hotelparadisesidareja.com"
+                  />
+                </div>
 
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-medium text-stone-700">
-                <Palette className="h-3.5 w-3.5" />
-                Public Storefront Theme Preset
-              </label>
-              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {THEME_PRESETS.map((preset) => {
-                  const meta = THEME_PRESET_MAP[preset];
-                  const active = themePreset === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setThemePreset(preset)}
-                      className={`rounded-lg border p-3.5 text-left transition ${
-                        active
-                          ? 'border-stone-900 bg-stone-50 ring-1 ring-stone-900'
-                          : 'border-stone-200 hover:border-stone-300'
-                      }`}
-                    >
-                      <p className="text-xs font-semibold text-stone-900">
-                        {meta.label}
-                      </p>
-                      <p className="mt-1 text-[11px] text-stone-600">
-                        {meta.description}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="set-address">{t.pmsSettings.fullAddress}</Label>
+                  <Input
+                    id="set-address"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Jl. Jenderal Ahmad Yani No. 63, Sidareja, Cilacap, Jawa Tengah 53261"
+                  />
+                </div>
+              </CardContent>
+            </Card>
 
-            <div className="flex justify-end border-t border-stone-100 pt-4">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-lg bg-stone-900 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50"
-              >
-                {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" />
-                )}
-                Save Settings
-              </button>
-            </div>
+            {/* Card 2: Booking & Check-in Policies */}
+            <Card className="border-slate-200 bg-white shadow-2xs">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <Clock className="h-4 w-4 text-emerald-700" />
+                  {t.pmsSettings.card2Title}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-cutoff">{t.pmsSettings.cutoffLabel}</Label>
+                  <div className="flex items-center">
+                    <Input
+                      id="set-cutoff"
+                      type="time"
+                      required
+                      value={arrivalCutoffTime}
+                      onChange={(e) => setArrivalCutoffTime(e.target.value)}
+                      className="rounded-r-none font-mono text-xs"
+                    />
+                    <span className="inline-flex h-9 items-center rounded-r-md border border-l-0 border-input bg-slate-100 px-2.5 font-mono text-[11px] font-semibold text-slate-700">
+                      WIB
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-4 text-slate-600">
+                    {t.pmsSettings.cutoffHelper}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-checkin">{t.pmsSettings.checkInLabel}</Label>
+                  <div className="flex items-center">
+                    <Input
+                      id="set-checkin"
+                      type="time"
+                      required
+                      value={checkInTime}
+                      onChange={(e) => setCheckInTime(e.target.value)}
+                      className="rounded-r-none font-mono text-xs"
+                    />
+                    <span className="inline-flex h-9 items-center rounded-r-md border border-l-0 border-input bg-slate-100 px-2.5 font-mono text-[11px] font-semibold text-slate-700">
+                      WIB
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-4 text-slate-600">
+                    {t.pmsSettings.checkInHelper}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-checkout">{t.pmsSettings.checkOutLabel}</Label>
+                  <div className="flex items-center">
+                    <Input
+                      id="set-checkout"
+                      type="time"
+                      required
+                      value={checkOutTime}
+                      onChange={(e) => setCheckOutTime(e.target.value)}
+                      className="rounded-r-none font-mono text-xs"
+                    />
+                    <span className="inline-flex h-9 items-center rounded-r-md border border-l-0 border-input bg-slate-100 px-2.5 font-mono text-[11px] font-semibold text-slate-700">
+                      WIB
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-4 text-slate-600">
+                    {t.pmsSettings.checkOutHelper}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Card 3: Storefront Appearance & Theme Preset */}
+            <Card className="border-slate-200 bg-white shadow-2xs">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <Palette className="h-4 w-4 text-emerald-700" />
+                  {t.pmsSettings.card3Title}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5 pt-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {THEME_PRESETS.map((presetKey) => {
+                    const tokens = THEME_PRESET_MAP[presetKey];
+                    const swatch = PRESET_SWATCHES[presetKey];
+                    const active = themePreset === presetKey;
+                    return (
+                      <button
+                        key={presetKey}
+                        type="button"
+                        onClick={() => setThemePreset(presetKey)}
+                        className={cn(
+                          'flex flex-col justify-between rounded-xl border p-4 text-left transition',
+                          active
+                            ? 'border-[#133C2D] bg-emerald-50/50 ring-2 ring-[#133C2D]/20'
+                            : 'border-slate-200 bg-white hover:border-slate-300',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {tokens.label}
+                          </span>
+                          <div className="flex items-center -space-x-1.5">
+                            <span
+                              className="h-4 w-4 rounded-full border border-slate-300"
+                              style={{ backgroundColor: swatch.bg }}
+                            />
+                            <span
+                              className="h-4 w-4 rounded-full border border-white"
+                              style={{ backgroundColor: swatch.primary }}
+                            />
+                            <span
+                              className="h-4 w-4 rounded-full border border-slate-300"
+                              style={{ backgroundColor: swatch.surface }}
+                            />
+                          </div>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                          {t.pmsSettings.presetDescriptions[presetKey]}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="set-accent-hex">{t.pmsSettings.accentHex}</Label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Pick accent color"
+                        value={/^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#163F34'}
+                        onChange={(e) => setAccentColor(e.target.value)}
+                        className="h-9 w-11 cursor-pointer rounded-md border border-slate-300 bg-white p-0.5"
+                      />
+                      <Input
+                        id="set-accent-hex"
+                        value={accentColor}
+                        onChange={(e) => setAccentColor(e.target.value)}
+                        pattern="^#[0-9a-fA-F]{6}$"
+                        placeholder="#163F34"
+                        className="w-32 font-mono text-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setAccentColor(PRESET_SWATCHES[themePreset].defaultAccent)
+                        }
+                        className="gap-1.5 text-xs text-slate-700"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        {t.pmsSettings.resetPreset}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </form>
         )}
       </main>

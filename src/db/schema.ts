@@ -4,6 +4,7 @@ import {
   serial,
   text,
   integer,
+  boolean,
   timestamp,
   date,
   jsonb,
@@ -72,6 +73,7 @@ export const socialHighlights = pgTable('social_highlights', {
   title: text('title').notNull(),
   postUrl: text('post_url').notNull(),
   embedUrl: text('embed_url').notNull(),
+  thumbnailUrl: text('thumbnail_url').notNull().default(''),
   caption: text('caption').notNull().default(''),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -89,6 +91,9 @@ export const hotelSettings = pgTable('hotel_settings', {
   themePreset: themePresetEnum('theme_preset').notNull().default('classic-stone'),
   accentColor: text('accent_color').notNull().default('#1c1917'),
   arrivalCutoffHour: integer('arrival_cutoff_hour').notNull().default(18),
+  arrivalCutoffTime: text('arrival_cutoff_time').notNull().default('18:00'),
+  checkInTime: text('check_in_time').notNull().default('14:00'),
+  checkOutTime: text('check_out_time').notNull().default('12:00'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -105,10 +110,15 @@ export const roomTypes = pgTable('room_types', {
   id: serial('id').primaryKey(),
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
+  category: text('category').notNull().default('Standard & Deluxe'),
   description: text('description').notNull(),
   baseRateCents: integer('base_rate_cents').notNull(),
+  sizeSqm: integer('size_sqm').notNull().default(22),
+  bedType: text('bed_type').notNull().default('1 Queen Bed'),
   maxGuests: integer('max_guests').notNull().default(2),
   amenities: jsonb('amenities').$type<string[]>().notNull().default([]),
+  images: jsonb('images').$type<string[]>().notNull().default([]),
+  isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

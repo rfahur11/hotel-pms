@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { auditLogs, bookings, folios, rooms, roomTypes } from '@/db/schema';
@@ -16,26 +16,72 @@ export async function listRooms(statusFilter?: string) {
     throw new ValidationError(`Invalid room status filter: ${statusFilter}`);
   }
 
-  const query = db
+  const rows = await db
     .select({
       id: rooms.id,
       roomNumber: rooms.roomNumber,
       floor: rooms.floor,
-      status: rooms.status,
+      storedStatus: rooms.status,
       roomTypeId: rooms.roomTypeId,
       roomTypeName: roomTypes.name,
       baseRateCents: roomTypes.baseRateCents,
+      currentBookingId: bookings.id,
+      currentBookingCode: bookings.bookingCode,
+      currentGuestName: bookings.guestName,
+      currentCheckOutDate: bookings.checkOutDate,
       updatedAt: rooms.updatedAt,
     })
     .from(rooms)
-    .innerJoin(roomTypes, eq(rooms.roomTypeId, roomTypes.id));
+    .innerJoin(roomTypes, eq(rooms.roomTypeId, roomTypes.id))
+    .leftJoin(
+      bookings,
+      and(eq(bookings.assignedRoomId, rooms.id), eq(bookings.status, 'CHECKED_IN')),
+    )
+    .orderBy(asc(rooms.roomNumber));
+
+  const mapped = rows.map((r) => {
+    const isOccupied = r.currentBookingId !== null;
+    const effectiveStatus: (typeof validStatuses)[number] = isOccupied
+      ? 'OCCUPIED'
+      : r.storedStatus;
+    return {
+      id: r.id,
+      roomNumber: r.roomNumber,
+      floor: r.floor,
+      status: effectiveStatus,
+      housekeepingStatus: r.storedStatus,
+      roomTypeId: r.roomTypeId,
+      roomTypeName: r.roomTypeName,
+      baseRateCents: r.baseRateCents,
+      currentBookingId: r.currentBookingId,
+      currentBookingCode: r.currentBookingCode,
+      currentGuestName: r.currentGuestName,
+      currentCheckOutDate: r.currentCheckOutDate,
+      updatedAt: r.updatedAt,
+    };
+  });
 
   if (statusFilter) {
-    return query
-      .where(eq(rooms.status, statusFilter as (typeof validStatuses)[number]))
-      .orderBy(asc(rooms.roomNumber));
+    return mapped.filter((r) => r.status === statusFilter);
   }
-  return query.orderBy(asc(rooms.roomNumber));
+  return mapped;
+}
+
+export async function listUnassignedConfirmedBookings() {
+  return db
+    .select({
+      id: bookings.id,
+      bookingCode: bookings.bookingCode,
+      guestName: bookings.guestName,
+      checkInDate: bookings.checkInDate,
+      checkOutDate: bookings.checkOutDate,
+      roomTypeId: bookings.roomTypeId,
+      roomTypeName: roomTypes.name,
+    })
+    .from(bookings)
+    .innerJoin(roomTypes, eq(bookings.roomTypeId, roomTypes.id))
+    .where(and(eq(bookings.status, 'CONFIRMED'), isNull(bookings.assignedRoomId)))
+    .orderBy(asc(bookings.checkInDate), asc(bookings.id));
 }
 
 export async function updateRoomStatus(

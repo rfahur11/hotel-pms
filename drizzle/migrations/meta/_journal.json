@@ -22,6 +22,13 @@
       "when": 1795750518193,
       "tag": "0002_smooth_beyonder",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795904777787,
+      "tag": "0003_first_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }
