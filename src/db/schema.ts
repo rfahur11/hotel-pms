@@ -67,6 +67,80 @@ export const socialPlatformEnum = pgEnum('social_platform', [
   'YOUTUBE',
 ]);
 
+export const ballroomInquiryStatusEnum = pgEnum('ballroom_inquiry_status', [
+  'NEW',
+  'CONTACTED',
+  'CONFIRMED',
+  'CANCELLED',
+]);
+
+export interface BallroomGallerySlot {
+  url: string;
+  titleId: string;
+  titleEn: string;
+  captionId: string;
+  captionEn: string;
+}
+
+export interface BallroomSeatingLayout {
+  key: string;
+  nameId: string;
+  nameEn: string;
+  capacityId: string;
+  capacityEn: string;
+  detailId: string;
+  detailEn: string;
+}
+
+export const ballroomProfile = pgTable('ballroom_profile', {
+  id: integer('id').primaryKey().default(1),
+  galleryImages: jsonb('gallery_images')
+    .$type<BallroomGallerySlot[]>()
+    .notNull()
+    .default([]),
+  totalArea: text('total_area').notNull().default('520 m²'),
+  ceilingHeight: text('ceiling_height').notNull().default('5.5 m'),
+  parkingCapacity: text('parking_capacity').notNull().default('60+'),
+  stageSoundSpec: text('stage_sound_spec').notNull().default('Pro Audio + Lighting'),
+  wifiSpec: text('wifi_spec').notNull().default('100 Mbps Fiber Wi-Fi'),
+  virtualTourUrl: text('virtual_tour_url').notNull().default(''),
+  seatingLayouts: jsonb('seating_layouts')
+    .$type<BallroomSeatingLayout[]>()
+    .notNull()
+    .default([]),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const ballroomPackages = pgTable('ballroom_packages', {
+  id: serial('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  eventType: text('event_type').notNull().default('Wedding'),
+  badgeId: text('badge_id').notNull().default(''),
+  badgeEn: text('badge_en').notNull().default(''),
+  titleId: text('title_id').notNull(),
+  titleEn: text('title_en').notNull(),
+  subtitleId: text('subtitle_id').notNull().default(''),
+  subtitleEn: text('subtitle_en').notNull().default(''),
+  inclusionsId: jsonb('inclusions_id').$type<string[]>().notNull().default([]),
+  inclusionsEn: jsonb('inclusions_en').$type<string[]>().notNull().default([]),
+  sortOrder: integer('sort_order').notNull().default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const ballroomInquiries = pgTable('ballroom_inquiries', {
+  id: serial('id').primaryKey(),
+  eventType: text('event_type').notNull(),
+  preferredDate: text('preferred_date').notNull(),
+  guestCount: integer('guest_count').notNull(),
+  contactName: text('contact_name').notNull(),
+  whatsappNumber: text('whatsapp_number').notNull(),
+  notes: text('notes').notNull().default(''),
+  status: ballroomInquiryStatusEnum('status').notNull().default('NEW'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const socialHighlights = pgTable('social_highlights', {
   id: serial('id').primaryKey(),
   platform: socialPlatformEnum('platform').notNull(),
@@ -76,6 +150,43 @@ export const socialHighlights = pgTable('social_highlights', {
   thumbnailUrl: text('thumbnail_url').notNull().default(''),
   caption: text('caption').notNull().default(''),
   sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const featuredPackages = pgTable('featured_packages', {
+  id: serial('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  tag: text('tag').notNull(),
+  tagId: text('tag_id').notNull().default(''),
+  title: text('title').notNull(),
+  titleId: text('title_id').notNull().default(''),
+  description: text('description').notNull(),
+  descriptionId: text('description_id').notNull().default(''),
+  highlight: text('highlight').notNull(),
+  highlightId: text('highlight_id').notNull().default(''),
+  targetUrl: text('target_url').notNull().default('/rooms'),
+  ctaLabel: text('cta_label').notNull().default('Check Dates'),
+  ctaLabelId: text('cta_label_id').notNull().default('Cek Tanggal'),
+  isActive: boolean('is_active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const roomReviews = pgTable('room_reviews', {
+  id: serial('id').primaryKey(),
+  roomTypeId: integer('room_type_id')
+    .notNull()
+    .references(() => roomTypes.id, { onDelete: 'cascade' }),
+  guestName: text('guest_name').notNull(),
+  stayType: text('stay_type').notNull().default('Verified Stay'),
+  stayDate: text('stay_date').notNull(),
+  rating: integer('rating').notNull().default(5),
+  cleanlinessScore: integer('cleanliness_score').notNull().default(5),
+  comfortScore: integer('comfort_score').notNull().default(5),
+  staffScore: integer('staff_score').notNull().default(5),
+  locationScore: integer('location_score').notNull().default(5),
+  quote: text('quote').notNull(),
+  isVerified: boolean('is_verified').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

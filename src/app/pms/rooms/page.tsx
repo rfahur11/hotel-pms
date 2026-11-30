@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BedDouble,
@@ -11,6 +11,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
+import { BallroomAdminTab } from '@/components/BallroomAdminTab';
+import { FeaturedBundlesTab } from '@/components/FeaturedBundlesTab';
+import {
+  PhysicalRoomsPanel,
+  type PhysicalRoomItem,
+} from '@/components/PhysicalRoomsPanel';
 import {
   RoomTypeDrawer,
   type RoomTypeFormState,
@@ -19,6 +25,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrencyIDR } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n';
+import { useOnDataInvalidated } from '@/hooks/useServerlessLiveSync';
 
 interface RoomTypeRow {
   id: number;
@@ -51,9 +59,14 @@ const EMPTY_FORM: RoomTypeFormState = {
 };
 
 export default function AdminRoomsRatesPage() {
+  const { t } = useLanguage();
+  const copy = t.pmsRooms;
+  const [activeTab, setActiveTab] = useState<'rooms' | 'physical' | 'bundles' | 'ballroom'>('rooms');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [roomTypes, setRoomTypes] = useState<RoomTypeRow[]>([]);
+  const [physicalRooms, setPhysicalRooms] = useState<PhysicalRoomItem[]>([]);
+  const [quickAddRoomTypeId, setQuickAddRoomTypeId] = useState<number | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState<RoomTypeFormState>(EMPTY_FORM);
   const [slugEdited, setSlugEdited] = useState(false);
@@ -61,15 +74,28 @@ export default function AdminRoomsRatesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({});
 
+  const fetchAll = useCallback(async () => {
+    const [rtRes, physRes] = await Promise.all([
+      fetch('/api/pms/room-types', { cache: 'no-store' }),
+      fetch('/api/pms/rooms', { cache: 'no-store' }),
+    ]);
+    const [rtJson, physJson] = await Promise.all([rtRes.json(), physRes.json()]);
+    if (!rtRes.ok) throw new Error(rtJson?.message ?? `HTTP ${rtRes.status}`);
+    if (!physRes.ok) throw new Error(physJson?.message ?? `HTTP ${physRes.status}`);
+    return {
+      roomTypes: (rtJson.roomTypes ?? []) as RoomTypeRow[],
+      rooms: (physJson.rooms ?? []) as PhysicalRoomItem[],
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch('/api/pms/room-types');
-        const json = await res.json();
+        const data = await fetchAll();
         if (cancelled) return;
-        if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
-        setRoomTypes(json.roomTypes ?? []);
+        setRoomTypes(data.roomTypes);
+        setPhysicalRooms(data.rooms);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load room types.');
@@ -81,22 +107,34 @@ export default function AdminRoomsRatesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fetchAll]);
 
   async function reload() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/pms/room-types');
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
-      setRoomTypes(json.roomTypes ?? []);
+      const data = await fetchAll();
+      setRoomTypes(data.roomTypes);
+      setPhysicalRooms(data.rooms);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load room types.');
     } finally {
       setLoading(false);
     }
   }
+
+  useOnDataInvalidated(reload);
+
+  const countsByType = useMemo(() => {
+    const map = new Map<number, { total: number; maintenance: number }>();
+    for (const r of physicalRooms) {
+      const curr = map.get(r.roomTypeId) ?? { total: 0, maintenance: 0 };
+      curr.total += 1;
+      if (r.status === 'MAINTENANCE') curr.maintenance += 1;
+      map.set(r.roomTypeId, curr);
+    }
+    return map;
+  }, [physicalRooms]);
 
   function openCreate() {
     setForm(EMPTY_FORM);
@@ -189,33 +227,111 @@ export default function AdminRoomsRatesPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold text-slate-900">
-              Rooms &amp; Rates Management
+              {copy.title}
             </h1>
-            <p className="text-xs text-slate-600">
-              Changes sync immediately to the public homepage, /rooms catalog, and /rooms/[slug] pages.
-            </p>
+            <p className="text-xs text-slate-600">{copy.subtitle}</p>
           </div>
           <div className="flex items-center gap-2.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void reload()}
-              className="gap-1.5 border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
-            </Button>
-            <Button
-              type="button"
-              onClick={openCreate}
-              className="gap-1.5 bg-[#133C2D] text-white hover:bg-[#0F3024]"
-            >
-              <Plus className="h-4 w-4" />
-              Add Room Type
-            </Button>
+            {(activeTab === 'rooms' || activeTab === 'physical') && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void reload()}
+                className="gap-1.5 border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {copy.refresh}
+              </Button>
+            )}
+            {activeTab === 'rooms' && (
+              <Button
+                type="button"
+                onClick={openCreate}
+                className="gap-1.5 bg-[var(--brand-accent)] text-white hover:opacity-90"
+              >
+                <Plus className="h-4 w-4" />
+                {copy.addRoomType}
+              </Button>
+            )}
           </div>
         </div>
+
+        {/* Secondary Tab Bar: Room Types | Physical Rooms | Featured Packages */}
+        <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('rooms')}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'rooms'
+                ? 'bg-[var(--brand-accent)] text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {copy.tabRoomTypes}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('physical')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'physical'
+                ? 'bg-[var(--brand-accent)] text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span>{copy.tabPhysicalRooms}</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                activeTab === 'physical'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {physicalRooms.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('bundles')}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'bundles'
+                ? 'bg-[var(--brand-accent)] text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {copy.tabBundles}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('ballroom')}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'ballroom'
+                ? 'bg-[var(--brand-accent)] text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {copy.tabBallroom}
+          </button>
+        </div>
+
+        {activeTab === 'bundles' ? (
+          <FeaturedBundlesTab />
+        ) : activeTab === 'ballroom' ? (
+          <BallroomAdminTab />
+        ) : activeTab === 'physical' ? (
+          <PhysicalRoomsPanel
+            rooms={physicalRooms}
+            roomTypes={roomTypes.map((rt) => ({
+              id: rt.id,
+              name: rt.name,
+              isActive: rt.isActive,
+            }))}
+            onChanged={reload}
+            quickAddRoomTypeId={quickAddRoomTypeId}
+            onQuickAddConsumed={() => setQuickAddRoomTypeId(null)}
+          />
+        ) : (
+          <>
 
         {loading && (
           <div className="h-56 animate-pulse rounded-xl border border-slate-200 bg-white" />
@@ -245,6 +361,7 @@ export default function AdminRoomsRatesPage() {
             {roomTypes.map((rt) => {
               const cover = rt.images[0];
               const showPlaceholder = !cover || brokenImages[rt.id];
+              const counts = countsByType.get(rt.id) ?? { total: 0, maintenance: 0 };
               return (
                 <Card
                   key={rt.id}
@@ -284,12 +401,12 @@ export default function AdminRoomsRatesPage() {
                           {rt.isActive ? (
                             <>
                               <Eye className="h-3 w-3 text-emerald-700" />
-                              Active
+                              {copy.active}
                             </>
                           ) : (
                             <>
                               <EyeOff className="h-3 w-3 text-slate-500" />
-                              Hidden
+                              {copy.hidden}
                             </>
                           )}
                         </span>
@@ -302,18 +419,27 @@ export default function AdminRoomsRatesPage() {
                             <h2 className="truncate font-serif text-lg font-semibold text-slate-900">
                               {rt.name}
                             </h2>
-                            <Badge
-                              variant="secondary"
-                              className="mt-1 bg-slate-100 text-[11px] font-medium text-slate-700"
-                            >
-                              {rt.category}
-                            </Badge>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                variant="secondary"
+                                className="bg-slate-100 text-[11px] font-medium text-slate-700"
+                              >
+                                {rt.category}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className="border-slate-200 bg-slate-50 font-mono text-[10px] text-slate-700"
+                              >
+                                {counts.total} {copy.unitsCount}
+                                {counts.maintenance > 0 ? ` · ${counts.maintenance} ${copy.maintCount}` : ''}
+                              </Badge>
+                            </div>
                           </div>
-                          <p className="shrink-0 font-mono text-sm font-semibold text-emerald-700">
+                          <p className="shrink-0 font-mono text-sm font-semibold text-[var(--brand-accent)]">
                             {formatCurrencyIDR(rt.baseRateCents)}
                             <span className="font-sans text-xs font-normal text-slate-500 sm:hidden">
                               {' '}
-                              / night
+                              {copy.perNight}
                             </span>
                           </p>
                         </div>
@@ -339,31 +465,47 @@ export default function AdminRoomsRatesPage() {
                         {rt.isActive ? (
                           <>
                             <Eye className="h-3.5 w-3.5 text-emerald-700" />
-                            <span>Active</span>
+                            <span>{copy.active}</span>
                           </>
                         ) : (
                           <>
                             <EyeOff className="h-3.5 w-3.5 text-slate-500" />
-                            <span>Hidden</span>
+                            <span>{copy.hidden}</span>
                           </>
                         )}
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openEdit(rt)}
-                        className="min-h-[44px] w-full gap-1.5 text-xs text-slate-700 sm:min-h-0 sm:w-auto"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit Room</span>
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setActiveTab('physical');
+                            setQuickAddRoomTypeId(rt.id);
+                          }}
+                          className="min-h-[44px] gap-1 text-xs text-slate-700 sm:min-h-0"
+                        >
+                          {copy.addUnitQuick}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openEdit(rt)}
+                          className="min-h-[44px] w-full gap-1.5 text-xs text-slate-700 sm:min-h-0 sm:w-auto"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>{copy.editRoomType}</span>
+                        </Button>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
               );
             })}
           </div>
+        )}
+          </>
         )}
       </main>
 

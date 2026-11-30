@@ -5,6 +5,8 @@ import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { updateRoomStatus } from '@/services/pms';
 
+export const dynamic = 'force-dynamic';
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -26,9 +28,15 @@ export async function PATCH(
       status: body?.status,
       actorUserId: session.userId,
     });
+    revalidatePath('/', 'layout');
+    revalidatePath('/');
+    revalidatePath('/rooms');
+    revalidatePath('/booking');
     revalidatePath('/pms');
     revalidatePath('/pms/front-desk');
+    revalidatePath('/pms/rooms');
     revalidatePath('/pms/room-board');
+    revalidatePath('/pms/board');
     return NextResponse.json({ room: updated });
   } catch (err) {
     return handleApiError(err);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -9,6 +9,8 @@ import {
   BedDouble,
   Calendar,
   Car,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Compass,
   ExternalLink,
@@ -47,33 +49,25 @@ interface RoomTypeAvailability {
   totalAmountCents: number;
 }
 
-const RESORT_PACKAGES = [
-  {
-    tag: 'Business & Transit',
-    title: 'Sidareja Executive Overnight',
-    description:
-      'Superior AC or Deluxe King stay with direct courtyard parking, high-speed Wi-Fi, and express morning check-out.',
-    highlight: 'Flexible Pay-at-Hotel',
-  },
-  {
-    tag: 'Family Retreat',
-    title: 'Weekend Family Suite',
-    description:
-      'Spacious VIP Suite accommodation for up to 4 guests, steps from Alun-Alun Sidareja and culinary spots.',
-    highlight: 'Breakfast Included',
-  },
-  {
-    tag: 'Celebrations & Events',
-    title: 'Ballroom + VIP Stay Bundle',
-    description:
-      'Full Aula Ballroom setup for weddings, reunions, or seminars paired with reserved VIP Suites for family hosts.',
-    highlight: 'Custom Event Capacity',
-  },
-] as const;
+interface FeaturedPackageItem {
+  id: number;
+  tag: string;
+  tagId: string;
+  title: string;
+  titleId: string;
+  description: string;
+  descriptionId: string;
+  highlight: string;
+  highlightId: string;
+  targetUrl: string;
+  ctaLabel: string;
+  ctaLabelId: string;
+}
 
 export default function HomePage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const packagesTrackRef = useRef<HTMLDivElement | null>(null);
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [adults, setAdults] = useState(2);
@@ -89,6 +83,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [roomTypes, setRoomTypes] = useState<RoomTypeAvailability[]>([]);
+  const [featuredPackages, setFeaturedPackages] = useState<FeaturedPackageItem[]>([]);
   const [settings, setSettings] = useState<HotelSettingsDto | null>(null);
 
   const fetchAvailability = useCallback(
@@ -128,17 +123,22 @@ export default function HomePage() {
 
     void (async () => {
       try {
-        const [availRes, settingsRes] = await Promise.all([
+        const [availRes, settingsRes, packagesRes] = await Promise.all([
           fetch(`/api/availability?${qs.toString()}`),
           fetch('/api/settings'),
+          fetch('/api/packages', { cache: 'no-store' }),
         ]);
         const availData = await availRes.json();
         const settingsData = settingsRes.ok ? await settingsRes.json() : null;
+        const packagesData = packagesRes.ok ? await packagesRes.json() : null;
         if (cancelled) return;
         setCheckIn(defaults.checkIn);
         setCheckOut(defaults.checkOut);
         if (settingsData?.settings) {
           setSettings(settingsData.settings);
+        }
+        if (packagesData?.packages) {
+          setFeaturedPackages(packagesData.packages);
         }
         if (!availRes.ok) {
           throw new Error(availData?.message ?? `Failed with HTTP ${availRes.status}`);
@@ -180,7 +180,7 @@ export default function HomePage() {
   const hotelPhone = settings?.phone || '+62 813-9534-3349';
 
   return (
-    <div className={`min-h-screen ${tokens.pageBg}`}>
+    <div className={`min-h-screen overflow-x-clip ${tokens.pageBg}`}>
       <PublicHeader
         hotelName={hotelName}
         themePreset={settings?.themePreset}
@@ -435,48 +435,109 @@ export default function HomePage() {
 
         {/* Curated Stay & Event Packages */}
         <section id="packages" className="space-y-8">
-          <div>
-            <p className={`text-xs font-semibold uppercase tracking-[0.2em] ${tokens.textSecondary}`}>
-              {t.homeSections.packagesEyebrow}
-            </p>
-            <h2 className={`mt-1 font-serif text-3xl font-semibold ${tokens.textPrimary}`}>
-              {t.homeSections.packagesTitle}
-            </h2>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className={`text-xs font-semibold uppercase tracking-[0.2em] ${tokens.textSecondary}`}>
+                {t.homeSections.packagesEyebrow}
+              </p>
+              <h2 className={`mt-1 font-serif text-3xl font-semibold ${tokens.textPrimary}`}>
+                {t.homeSections.packagesTitle}
+              </h2>
+            </div>
+
+            {featuredPackages.length > 3 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Previous packages"
+                  onClick={() => {
+                    const el = packagesTrackRef.current;
+                    if (!el) return;
+                    el.scrollBy({
+                      left: -Math.max(300, Math.round(el.clientWidth * 0.7)),
+                      behavior: 'smooth',
+                    });
+                  }}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border transition hover:opacity-80 ${tokens.surfaceBorder} ${tokens.surfaceBg} ${tokens.textPrimary}`}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next packages"
+                  onClick={() => {
+                    const el = packagesTrackRef.current;
+                    if (!el) return;
+                    el.scrollBy({
+                      left: Math.max(300, Math.round(el.clientWidth * 0.7)),
+                      behavior: 'smooth',
+                    });
+                  }}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border transition hover:opacity-80 ${tokens.surfaceBorder} ${tokens.surfaceBg} ${tokens.textPrimary}`}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {RESORT_PACKAGES.map((pkg) => (
-              <div
-                key={pkg.title}
-                className={`flex flex-col justify-between rounded-2xl border p-6 ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
-              >
-                <div>
-                  <span
-                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tokens.badgeAvailable}`}
-                  >
-                    {pkg.tag}
-                  </span>
-                  <h3 className={`mt-3 font-serif text-xl font-semibold ${tokens.textPrimary}`}>
-                    {pkg.title}
-                  </h3>
-                  <p className={`mt-2 text-xs leading-6 ${tokens.textSecondary}`}>
-                    {pkg.description}
-                  </p>
+          <div
+            ref={packagesTrackRef}
+            className={
+              featuredPackages.length > 3
+                ? '-mx-4 flex snap-x snap-mandatory gap-6 overflow-x-auto px-4 pb-2 scroll-pl-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0 md:scroll-pl-0'
+                : 'grid grid-cols-1 gap-6 md:grid-cols-3'
+            }
+          >
+            {featuredPackages.map((pkg) => {
+              const tagText = locale === 'id' && pkg.tagId ? pkg.tagId : pkg.tag;
+              const titleText = locale === 'id' && pkg.titleId ? pkg.titleId : pkg.title;
+              const descText =
+                locale === 'id' && pkg.descriptionId
+                  ? pkg.descriptionId
+                  : pkg.description;
+              const highlightText =
+                locale === 'id' && pkg.highlightId ? pkg.highlightId : pkg.highlight;
+              const ctaText =
+                locale === 'id' && pkg.ctaLabelId ? pkg.ctaLabelId : pkg.ctaLabel;
+
+              return (
+                <div
+                  key={pkg.id}
+                  className={`flex flex-col justify-between rounded-2xl border p-6 ${tokens.surfaceBorder} ${tokens.surfaceBg} ${
+                    featuredPackages.length > 3
+                      ? 'w-[85%] shrink-0 snap-start md:w-[calc((100%-3rem)/3)]'
+                      : ''
+                  }`}
+                >
+                  <div>
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tokens.badgeAvailable}`}
+                    >
+                      {tagText}
+                    </span>
+                    <h3 className={`mt-3 font-serif text-xl font-semibold ${tokens.textPrimary}`}>
+                      {titleText}
+                    </h3>
+                    <p className={`mt-2 text-xs leading-6 ${tokens.textSecondary}`}>
+                      {descText}
+                    </p>
+                  </div>
+                  <div className={`mt-5 flex items-center justify-between border-t pt-4 ${tokens.surfaceBorder}`}>
+                    <span className={`font-mono text-xs font-medium ${tokens.textPrimary}`}>
+                      {highlightText}
+                    </span>
+                    <Link
+                      href={pkg.targetUrl || '/rooms'}
+                      className={`inline-flex items-center gap-1 text-xs font-semibold ${tokens.textPrimary} hover:opacity-75`}
+                    >
+                      {ctaText}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
-                <div className={`mt-5 flex items-center justify-between border-t pt-4 ${tokens.surfaceBorder}`}>
-                  <span className={`font-mono text-xs font-medium ${tokens.textPrimary}`}>
-                    {pkg.highlight}
-                  </span>
-                  <a
-                    href="#book-now"
-                    className={`inline-flex items-center gap-1 text-xs font-semibold ${tokens.textPrimary} hover:opacity-75`}
-                  >
-                    Check Dates
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </a>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 

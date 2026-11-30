@@ -6,6 +6,7 @@ import {
 } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/lib/i18n';
+import { LiveSyncWatcher } from '@/components/LiveSyncWatcher';
 import { getHotelSettings } from '@/services/settings';
 import type { ThemePreset } from '@/lib/themes';
 
@@ -65,7 +66,10 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
       className={`${plusJakarta.variable} ${cormorant.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-[var(--brand-bg)]">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          <LiveSyncWatcher />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );

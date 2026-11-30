@@ -29,7 +29,6 @@ import {
   saveRecentBooking,
   useLanguage,
 } from '@/lib/i18n';
-import { getRoomMeta } from '@/lib/room-catalog';
 import { cn } from '@/lib/utils';
 
 interface RoomDetailsModalProps {
@@ -43,52 +42,59 @@ export function RoomDetailsModal({
   onClose,
   onBookNow,
 }: RoomDetailsModalProps) {
-  const meta = room ? getRoomMeta(room.slug) : null;
+  const { t } = useLanguage();
+  const gallery = room?.images ?? [];
 
   return (
     <Dialog open={Boolean(room)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        {room && meta && (
+        {room && (
           <>
             <DialogHeader>
               <div className="flex items-center gap-2">
                 <DialogTitle className="font-serif text-2xl">
                   {room.name}
                 </DialogTitle>
-                {meta.badge && <Badge variant="secondary">{meta.badge}</Badge>}
+                {room.category && (
+                  <Badge variant="secondary">{room.category}</Badge>
+                )}
               </div>
               <DialogDescription>{room.description}</DialogDescription>
             </DialogHeader>
 
-            <div className="grid grid-cols-2 gap-2">
-              {meta.gallery.map((src, i) => (
-                <div
-                  key={src}
-                  className="aspect-[16/10] overflow-hidden rounded-lg border border-border"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={src}
-                    alt={`${room.name} view ${i + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
+            {gallery.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {gallery.map((src, i) => (
+                  <div
+                    key={`${src}-${i}`}
+                    className="aspect-[16/10] overflow-hidden rounded-lg border border-border"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`${room.name} view ${i + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-secondary/40 p-3 text-center text-xs">
               <div>
-                <p className="text-muted-foreground">Size</p>
-                <p className="mt-0.5 font-mono font-semibold">{meta.sizeSqm} m²</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Bed</p>
-                <p className="mt-0.5 font-medium">{meta.bedType}</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Capacity</p>
+                <p className="text-muted-foreground">{t.modals.size}</p>
                 <p className="mt-0.5 font-mono font-semibold">
-                  Max {room.maxGuests}
+                  {room.sizeSqm ? `${room.sizeSqm} m²` : '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">{t.modals.bed}</p>
+                <p className="mt-0.5 font-medium">{room.bedType ?? '-'}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">{t.modals.maxGuests}</p>
+                <p className="mt-0.5 font-mono font-semibold">
+                  {t.rooms.max} {room.maxGuests}
                 </p>
               </div>
             </div>

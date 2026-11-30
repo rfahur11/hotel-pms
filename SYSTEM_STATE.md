@@ -31,3 +31,6 @@
 | Dynamic Branding & Themes | `src/services/settings.ts`, `src/lib/themes.ts`, `src/app/pms/settings/page.tsx` | Implemented |
 | Demo Deployment Kit | `Dockerfile`, `deploy/Caddyfile.example`, `deploy/README.md` | Ready |
 | Hotel Paradise Sidareja Demo | `src/db/seed-paradise.ts`, `public/images/paradise/`, `src/components/BallroomInquiryModal.tsx` | Built & Verified |
+| Smart Delta-Sync Pulse | `src/services/sync.ts`, `src/app/api/sync/pulse/route.ts` | Ultra-compact (<100B) serverless fingerprint |
+| Live Sync Client Hook | `src/hooks/useServerlessLiveSync.ts`, `src/components/LiveSyncWatcher.tsx` | 10s visibility-gated polling + focus guard |
+| Cross-Tab BroadcastChannel | `src/lib/broadcast.ts`, `src/components/ui/ToastContainer.tsx` | <100ms multi-tab instant sync + toast notifications |

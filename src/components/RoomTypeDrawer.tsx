@@ -330,7 +330,7 @@ export function RoomTypeDrawer({
             </div>
           </div>
 
-          <div className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#133C2D] px-4 py-2.5 text-xs font-medium text-white">
+          <div className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-accent)] px-4 py-2.5 text-xs font-medium text-white">
             Book Now
             <ArrowRight className="h-3.5 w-3.5" />
           </div>
@@ -409,7 +409,7 @@ export function RoomTypeDrawer({
                   form="room-type-drawer-form"
                   size="sm"
                   disabled={saving || uploading}
-                  className="gap-1.5 bg-[#133C2D] text-white hover:bg-[#0F3024]"
+                  className="gap-1.5 bg-[var(--brand-accent)] text-white hover:opacity-90"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>Save</span>
@@ -664,7 +664,7 @@ export function RoomTypeDrawer({
                         className={cn(
                           'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                           selected
-                            ? 'border-[#133C2D] bg-[#133C2D] text-white'
+                            ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white'
                             : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
                         )}
                       >

@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Film,
   Play,
@@ -16,7 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useLanguage } from '@/lib/i18n';
-import { getThemeTokens, type ThemePreset } from '@/lib/themes';
+import { type ThemePreset } from '@/lib/themes';
 
 interface SocialHighlight {
   id: number;
@@ -68,15 +70,16 @@ function getYoutubeThumbnail(url: string): string | null {
   return null;
 }
 
-export function SocialHighlightsSection({
-  themePreset,
-}: SocialHighlightsSectionProps) {
-  const { t } = useLanguage();
+export function SocialHighlightsSection(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _props: SocialHighlightsSectionProps,
+) {
+  const { locale, t } = useLanguage();
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<SocialHighlight[]>([]);
   const [activeReel, setActiveReel] = useState<ReelCardItem | null>(null);
-  const tokens = getThemeTokens(themePreset);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,7 +127,7 @@ export function SocialHighlightsSection({
     return null;
   }
 
-  const cards: ReelCardItem[] = highlights.slice(0, 4).map((dbItem) => {
+  const cards: ReelCardItem[] = highlights.map((dbItem) => {
     const resolvedCover =
       dbItem.thumbnailUrl ||
       (dbItem.platform === 'YOUTUBE' ? getYoutubeThumbnail(dbItem.postUrl) : null) ||
@@ -142,98 +145,163 @@ export function SocialHighlightsSection({
     };
   });
 
+  function scrollByCards(direction: -1 | 1) {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = Math.max(260, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+  }
+
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p
-            className={`text-xs font-semibold uppercase tracking-[0.2em] ${tokens.textSecondary}`}
-          >
-            {t.homeSections.socialEyebrow}
-          </p>
-          <h2 className={`mt-1 font-serif text-3xl font-semibold ${tokens.textPrimary}`}>
-            {t.homeSections.socialTitle}
-          </h2>
-        </div>
-        <a
-          href="https://www.instagram.com/paradise_sidareja/"
-          target="_blank"
-          rel="noreferrer"
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium ${tokens.surfaceBorder} ${tokens.textPrimary} hover:opacity-80`}
-        >
-          Follow @paradise_sidareja
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
-      </div>
+    <section className="w-full">
+      <div className="relative overflow-hidden rounded-3xl border border-[#333835] bg-[#1E2220] p-6 sm:p-8 md:p-12">
+        {/* Ambient Brand Glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-25"
+          style={{
+            background:
+              'radial-gradient(circle at 75% 50%, var(--brand-accent), transparent 65%)',
+          }}
+        />
+        {/* Subtle Matte Grain Overlay */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.03]"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(255,255,255,0.7) 0.5px, transparent 0.5px)',
+            backgroundSize: '4px 4px',
+          }}
+        />
 
-      {loading && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className={`aspect-[9/16] animate-pulse rounded-2xl border ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
-            />
-          ))}
-        </div>
-      )}
+        <div className="relative grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          {/* Left Editorial Column */}
+          <div className="space-y-6 lg:col-span-5">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D8C7A8]">
+                {locale === 'id' ? 'GALERI VIDEO & SUASANA' : 'VIDEO GALLERY'}
+              </p>
+              <h2 className="font-serif text-3xl font-semibold leading-tight text-[#FAF8F5] sm:text-4xl">
+                {t.homeSections.socialTitle}
+              </h2>
+              <p className="max-w-md text-sm leading-7 text-[#B8B5AE]">
+                {locale === 'id'
+                  ? 'Jelajahi kamar VIP Suite, kemeriahan acara di Aula Ballroom, dan suasana keramahtamahan kami di jantung Sidareja.'
+                  : 'Explore our VIP Suites, Aula Ballroom celebrations, and warm hospitality moments in the heart of Sidareja.'}
+              </p>
+            </div>
 
-      {!loading && error && (
-        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a
+                href="https://www.instagram.com/paradise_sidareja/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#E6D8BE] px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-[#1C2420] shadow-sm transition hover:bg-[#EFE4CF]"
+              >
+                Follow @paradise_sidareja
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+
+              {cards.length > 2 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous videos"
+                    onClick={() => scrollByCards(-1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#FAF8F5] transition hover:bg-white/15"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next videos"
+                    onClick={() => scrollByCards(1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#FAF8F5] transition hover:bg-white/15"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void reload()}
-            className="inline-flex items-center gap-1 rounded border border-red-300 bg-white px-3 py-1 font-medium"
-          >
-            <RefreshCw className="h-3 w-3" />
-            {t.rooms.retry}
-          </button>
-        </div>
-      )}
 
-      {!loading && !error && cards.length > 0 && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
-          {cards.map((card) => (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => setActiveReel(card)}
-              className={`group relative aspect-[9/16] overflow-hidden rounded-2xl border text-left shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-lg ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={card.coverImage}
-                alt={card.title}
-                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/15" />
-
-              <div className="absolute left-3 right-3 top-3 flex items-center justify-between">
-                <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-900">
-                  {card.tag}
-                </span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur-sm transition group-hover:scale-110 group-hover:bg-white group-hover:text-stone-900">
-                  <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
-                </span>
+          {/* Right Video Spotlight Stage */}
+          <div className="lg:col-span-7">
+            {loading && (
+              <div className="flex gap-5 overflow-hidden">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="aspect-[9/16] w-[240px] shrink-0 animate-pulse rounded-2xl bg-white/10 ring-1 ring-white/15 sm:w-[260px]"
+                  />
+                ))}
               </div>
+            )}
 
-              <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-                <p className="font-serif text-lg font-semibold leading-snug">
-                  {card.title}
-                </p>
-                {card.caption && (
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-white/80">
-                    {card.caption}
-                  </p>
-                )}
+            {!loading && error && (
+              <div className="flex items-center justify-between rounded-xl border border-white/15 bg-black/30 p-4 text-xs text-[#FAF8F5]">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>{error}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void reload()}
+                  className="inline-flex items-center gap-1 rounded border border-white/20 bg-white/10 px-3 py-1 font-medium hover:bg-white/20"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  {t.rooms.retry}
+                </button>
               </div>
-            </button>
-          ))}
+            )}
+
+            {!loading && !error && cards.length > 0 && (
+              <div
+                ref={trackRef}
+                className="-mx-2 flex snap-x snap-mandatory gap-5 overflow-x-auto px-2 pb-2 scroll-pl-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:px-0 lg:scroll-pl-0"
+              >
+                {cards.map((card) => (
+                  <button
+                    key={card.key}
+                    type="button"
+                    onClick={() => setActiveReel(card)}
+                    className="group relative aspect-[9/16] w-[72vw] max-w-[270px] shrink-0 snap-start overflow-hidden rounded-2xl bg-black/40 text-left shadow-2xl ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 sm:w-[260px]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={card.coverImage}
+                      alt={card.title}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+
+                    <div className="absolute left-3 right-3 top-3 flex items-center justify-between">
+                      <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-900">
+                        {card.tag}
+                      </span>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur-sm transition group-hover:scale-110 group-hover:bg-white group-hover:text-stone-900">
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </span>
+                    </div>
+
+                    <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                      <p className="font-serif text-lg font-semibold leading-snug">
+                        {card.title}
+                      </p>
+                      {card.caption && (
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-white/85">
+                          {card.caption}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
 
       <Dialog open={Boolean(activeReel)} onOpenChange={(open) => !open && setActiveReel(null)}>
         <DialogContent className="sm:max-w-md">

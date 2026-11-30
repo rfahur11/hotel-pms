@@ -367,7 +367,7 @@ export default function PmsSocialPage() {
             <Button
               type="button"
               onClick={openCreate}
-              className="gap-1.5 bg-[#133C2D] text-white hover:bg-[#0F3024]"
+              className="gap-1.5 bg-[var(--brand-accent)] text-white hover:opacity-90"
             >
               <Plus className="h-4 w-4" />
               Add Video Highlight
@@ -689,7 +689,7 @@ export default function PmsSocialPage() {
                         className={cn(
                           'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
                           form.thumbnailUrl === preset.url
-                            ? 'border-[#133C2D] bg-[#133C2D] text-white'
+                            ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white'
                             : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
                         )}
                       >
@@ -721,7 +721,7 @@ export default function PmsSocialPage() {
               <Button
                 type="submit"
                 disabled={submitting}
-                className="bg-[#133C2D] text-white hover:bg-[#0F3024]"
+                className="bg-[var(--brand-accent)] text-white hover:opacity-90"
               >
                 {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                 {form.id > 0 ? 'Save Changes' : 'Add Video Highlight'}

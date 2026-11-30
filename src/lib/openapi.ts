@@ -1,6 +1,6 @@
 export interface OpenApiEndpointExample {
   id: string;
-  method: 'GET' | 'POST' | 'PATCH';
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   path: string;
   tag: 'Public' | 'Webhooks' | 'PMS';
   summary: string;
@@ -176,6 +176,82 @@ export const OPENAPI_ENDPOINTS: OpenApiEndpointExample[] = [
     summary: 'Settle folio balance via CASH, EDC, or QRIS',
     auth: 'Staff Session (ADMIN, FRONT_DESK)',
     sampleBody: { method: 'QRIS', amountCents: 650000, externalRef: 'QR-001' },
+  },
+  {
+    id: 'pms-create-room',
+    method: 'POST',
+    path: '/api/pms/rooms',
+    tag: 'PMS',
+    summary: 'Create a physical room unit assigned to a room type and floor',
+    auth: 'Staff Session (ADMIN, FRONT_DESK)',
+    sampleBody: {
+      roomNumber: '105',
+      floor: 1,
+      roomTypeId: 1,
+      status: 'CLEAN',
+    },
+  },
+  {
+    id: 'pms-update-room',
+    method: 'PATCH',
+    path: '/api/pms/rooms/{id}',
+    tag: 'PMS',
+    summary: 'Edit or reassign physical room number, floor, room type, or status',
+    auth: 'Staff Session (ADMIN, FRONT_DESK)',
+    sampleBody: {
+      roomNumber: '105',
+      floor: 1,
+      roomTypeId: 1,
+      status: 'MAINTENANCE',
+    },
+  },
+  {
+    id: 'pms-delete-room',
+    method: 'DELETE',
+    path: '/api/pms/rooms/{id}',
+    tag: 'PMS',
+    summary: 'Delete an unused physical room (blocked if active/upcoming bookings exist)',
+    auth: 'Staff Session (ADMIN, FRONT_DESK)',
+  },
+  {
+    id: 'get-ballroom',
+    method: 'GET',
+    path: '/api/ballroom',
+    tag: 'Public',
+    summary: 'Get Ballroom profile (gallery, specs, seating layouts) and active packages',
+    auth: 'Public',
+  },
+  {
+    id: 'create-ballroom-inquiry',
+    method: 'POST',
+    path: '/api/ballroom/inquiries',
+    tag: 'Public',
+    summary: 'Submit a Ballroom availability inquiry before WhatsApp redirect',
+    auth: 'Public',
+    sampleBody: {
+      eventType: 'Wedding',
+      preferredDate: '2026-12-20',
+      guestCount: 250,
+      contactName: 'Budi Santoso',
+      whatsappNumber: '+628123456789',
+      notes: 'Evening reception',
+    },
+  },
+  {
+    id: 'pms-update-ballroom-profile',
+    method: 'PATCH',
+    path: '/api/pms/ballroom/profile',
+    tag: 'PMS',
+    summary: 'Update Ballroom gallery, technical specs, and seating layouts',
+    auth: 'Staff Session (ADMIN, FRONT_DESK)',
+  },
+  {
+    id: 'pms-list-ballroom-inquiries',
+    method: 'GET',
+    path: '/api/pms/ballroom/inquiries',
+    tag: 'PMS',
+    summary: 'List incoming Ballroom inquiries & event dates',
+    auth: 'Staff Session (ADMIN, FRONT_DESK)',
   },
 ];
 

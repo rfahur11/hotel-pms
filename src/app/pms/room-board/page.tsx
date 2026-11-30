@@ -19,7 +19,10 @@ import {
 } from '@/components/WalkInBookingModal';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { useLanguage } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { broadcastParadiseSync } from '@/lib/broadcast';
+import { useOnDataInvalidated } from '@/hooks/useServerlessLiveSync';
 
 interface RoomRow {
   id: number;
@@ -62,28 +65,30 @@ const STATUS_ACCENT: Record<RoomRow['status'], string> = {
 
 const SEGMENT_OPTIONS: {
   value: 'CLEAN' | 'DIRTY' | 'MAINTENANCE';
-  label: string;
+  labelKey: 'clean' | 'dirty' | 'maint';
   activeClass: string;
 }[] = [
   {
     value: 'CLEAN',
-    label: 'Clean',
-    activeClass: 'bg-emerald-700 text-white shadow-2xs',
+    labelKey: 'clean',
+    activeClass: 'bg-[var(--brand-accent)] text-white shadow-2xs',
   },
   {
     value: 'DIRTY',
-    label: 'Dirty',
+    labelKey: 'dirty',
     activeClass: 'bg-amber-600 text-white shadow-2xs',
   },
   {
     value: 'MAINTENANCE',
-    label: 'Maint.',
+    labelKey: 'maint',
     activeClass: 'bg-rose-600 text-white shadow-2xs',
   },
 ];
 
 export default function PmsRoomsBoardPage() {
   const router = useRouter();
+  const { t } = useLanguage();
+  const copy = t.pmsRoomBoard;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState<RoomRow[]>([]);
@@ -108,6 +113,9 @@ export default function PmsRoomsBoardPage() {
       setLoading(false);
     }
   }, []);
+
+  // Automatically refresh room board & unassigned confirmed bookings when LiveSync signals updates
+  useOnDataInvalidated(loadRooms);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,6 +151,7 @@ export default function PmsRoomsBoardPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message ?? `HTTP ${res.status}`);
+      broadcastParadiseSync('rooms');
       await loadRooms();
       router.refresh();
     } catch (err) {
@@ -200,19 +209,23 @@ export default function PmsRoomsBoardPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold text-slate-900">
-              Housekeeping &amp; Room Board
+              {copy.title}
             </h1>
-            <p className="text-xs text-slate-600">
-              Live physical room readiness, active check-ins, and direct walk-in assignment by floor.
-            </p>
+            <p className="text-xs text-slate-600">{copy.subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="hidden items-center gap-3 font-mono text-xs text-slate-600 sm:flex">
-              <span className="text-emerald-700">{cleanCount} Clean</span>
+              <span className="text-emerald-700">
+                {cleanCount} {copy.clean}
+              </span>
               <span>·</span>
-              <span className="text-sky-700">{occupiedCount} Occupied</span>
+              <span className="text-sky-700">
+                {occupiedCount} {copy.occupied}
+              </span>
               <span>·</span>
-              <span className="text-amber-700">{dirtyCount} Dirty</span>
+              <span className="text-amber-700">
+                {dirtyCount} {copy.dirty}
+              </span>
             </div>
             <Button
               type="button"
@@ -222,7 +235,7 @@ export default function PmsRoomsBoardPage() {
               className="gap-1.5 border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
+              {copy.refresh}
             </Button>
           </div>
         </div>
@@ -234,13 +247,13 @@ export default function PmsRoomsBoardPage() {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
               <div className="text-xs text-amber-950">
                 <p className="font-semibold">
-                  {unassignedConfirmed.length} Confirmed Online{' '}
-                  {unassignedConfirmed.length === 1 ? 'Booking' : 'Bookings'}{' '}
-                  awaiting room assignment: {unassignedSummary}
+                  {unassignedConfirmed.length}{' '}
+                  {unassignedConfirmed.length === 1
+                    ? copy.unassignedSingle
+                    : copy.unassignedPlural}{' '}
+                  {unassignedSummary}
                 </p>
-                <p className="mt-0.5 text-amber-800">
-                  Assign a clean physical room before accepting walk-ins for the last available rooms.
-                </p>
+                <p className="mt-0.5 text-amber-800">{copy.unassignedHint}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -253,7 +266,7 @@ export default function PmsRoomsBoardPage() {
                     'gap-1 border-amber-400 bg-white font-mono text-[11px] text-amber-950 hover:bg-amber-100',
                   )}
                 >
-                  Assign {b.bookingCode}
+                  {copy.assignBtn} {b.bookingCode}
                   <ArrowRight className="h-3 w-3" />
                 </Link>
               ))}
@@ -285,7 +298,7 @@ export default function PmsRoomsBoardPage() {
               onClick={() => void loadRooms()}
               className="border-rose-300 bg-white text-rose-800 hover:bg-rose-100"
             >
-              Retry
+              {copy.retry}
             </Button>
           </div>
         )}
@@ -294,11 +307,9 @@ export default function PmsRoomsBoardPage() {
           <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
             <BedDouble className="mx-auto h-7 w-7 text-slate-400" />
             <p className="mt-2 text-sm font-medium text-slate-800">
-              No physical rooms configured
+              {copy.emptyTitle}
             </p>
-            <p className="mt-1 text-xs text-slate-600">
-              Seed physical rooms to manage housekeeping readiness.
-            </p>
+            <p className="mt-1 text-xs text-slate-600">{copy.emptyDesc}</p>
           </div>
         )}
 
@@ -308,18 +319,26 @@ export default function PmsRoomsBoardPage() {
               <section key={group.floor} className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Floor {group.floor}
+                    {copy.floorPrefix} {group.floor}
                   </h2>
                   <p className="font-mono text-xs text-slate-600">
-                    {group.clean} Clean · {group.dirty} Dirty
-                    {group.occupied > 0 ? ` · ${group.occupied} Occupied` : ''}
-                    {group.maintenance > 0 ? ` · ${group.maintenance} Maint.` : ''}
+                    {group.clean} {copy.clean} · {group.dirty} {copy.dirty}
+                    {group.occupied > 0 ? ` · ${group.occupied} ${copy.occupied}` : ''}
+                    {group.maintenance > 0 ? ` · ${group.maintenance} ${copy.maint}` : ''}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {group.rooms.map((r) => {
                     const isOccupied = r.status === 'OCCUPIED';
+                    const localizedStatus =
+                      r.status === 'CLEAN'
+                        ? copy.clean
+                        : r.status === 'DIRTY'
+                          ? copy.dirty
+                          : r.status === 'OCCUPIED'
+                            ? copy.occupied
+                            : copy.maint;
                     return (
                       <div
                         key={r.id}
@@ -332,7 +351,7 @@ export default function PmsRoomsBoardPage() {
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <p className="font-mono text-base font-semibold text-slate-900">
-                                Room {r.roomNumber}
+                                {copy.roomPrefix} {r.roomNumber}
                               </p>
                               <p className="text-xs text-slate-600">
                                 {r.roomTypeName}
@@ -342,15 +361,15 @@ export default function PmsRoomsBoardPage() {
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  'font-mono text-[11px] font-semibold',
+                                  'font-mono text-[11px] font-semibold uppercase',
                                   STATUS_BADGE[r.status],
                                 )}
                               >
-                                {r.status}
+                                {localizedStatus}
                               </Badge>
                               {isOccupied && r.housekeepingStatus !== 'OCCUPIED' && (
                                 <span className="font-mono text-[10px] text-slate-500">
-                                  HK: {r.housekeepingStatus}
+                                  {copy.hkPrefix}: {r.housekeepingStatus}
                                 </span>
                               )}
                             </div>
@@ -371,7 +390,7 @@ export default function PmsRoomsBoardPage() {
                               </div>
                               {r.currentCheckOutDate && (
                                 <p className="pl-5 font-mono text-[11px] text-sky-800">
-                                  Out: {r.currentCheckOutDate}
+                                  {copy.outPrefix}: {r.currentCheckOutDate}
                                 </p>
                               )}
                             </div>
@@ -387,7 +406,7 @@ export default function PmsRoomsBoardPage() {
                                 'w-full gap-1.5 bg-slate-900 text-xs font-medium text-white hover:bg-slate-800',
                               )}
                             >
-                              View / Check-Out
+                              {copy.viewCheckOut}
                               <ArrowRight className="h-3.5 w-3.5" />
                             </Link>
                           ) : (
@@ -404,10 +423,10 @@ export default function PmsRoomsBoardPage() {
                                     baseRateCents: r.baseRateCents,
                                   })
                                 }
-                                className="w-full gap-1.5 bg-[#133C2D] text-xs font-medium text-white hover:bg-[#0F3024]"
+                                className="w-full gap-1.5 bg-[var(--brand-accent)] text-xs font-medium text-white hover:opacity-90"
                               >
                                 <Plus className="h-3.5 w-3.5" />
-                                Book Room
+                                {copy.bookRoom}
                               </Button>
                             )
                           )}
@@ -432,7 +451,7 @@ export default function PmsRoomsBoardPage() {
                                       : 'text-slate-600 hover:text-slate-900',
                                   )}
                                 >
-                                  {opt.label}
+                                  {copy[opt.labelKey]}
                                 </button>
                               );
                             })}

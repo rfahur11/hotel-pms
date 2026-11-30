@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { auditLogs, bookings, folios, rooms, roomTypes } from '@/db/schema';
@@ -200,6 +200,257 @@ export async function checkInBooking(params: {
     });
 
     return updatedBooking;
+  });
+}
+
+export const createPhysicalRoomSchema = z.object({
+  roomNumber: z
+    .string()
+    .trim()
+    .min(1, 'Room number is required.')
+    .max(20, 'Room number must be 20 characters or fewer.'),
+  floor: z.coerce
+    .number()
+    .int()
+    .min(1, 'Floor must be at least 1.')
+    .max(99, 'Floor must be 99 or less.'),
+  roomTypeId: z.coerce.number().int().positive('Valid roomTypeId is required.'),
+  status: z.enum(['CLEAN', 'DIRTY', 'MAINTENANCE']).default('CLEAN'),
+});
+
+export const updatePhysicalRoomSchema = z.object({
+  roomNumber: z
+    .string()
+    .trim()
+    .min(1, 'Room number is required.')
+    .max(20, 'Room number must be 20 characters or fewer.')
+    .optional(),
+  floor: z.coerce
+    .number()
+    .int()
+    .min(1, 'Floor must be at least 1.')
+    .max(99, 'Floor must be 99 or less.')
+    .optional(),
+  roomTypeId: z.coerce.number().int().positive('Valid roomTypeId is required.').optional(),
+  status: z.enum(['CLEAN', 'DIRTY', 'MAINTENANCE']).optional(),
+});
+
+export async function createPhysicalRoom(rawInput: unknown, actorUserId: number) {
+  const parsed = createPhysicalRoomSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+  const input = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [rt] = await tx
+      .select({ id: roomTypes.id, name: roomTypes.name })
+      .from(roomTypes)
+      .where(eq(roomTypes.id, input.roomTypeId));
+    if (!rt) {
+      throw new NotFoundError(`Room type ${input.roomTypeId} not found.`);
+    }
+
+    const [dup] = await tx
+      .select({ id: rooms.id })
+      .from(rooms)
+      .where(eq(rooms.roomNumber, input.roomNumber));
+    if (dup) {
+      throw new ConflictError(`Room number "${input.roomNumber}" already exists.`);
+    }
+
+    const [created] = await tx
+      .insert(rooms)
+      .values({
+        roomNumber: input.roomNumber,
+        floor: input.floor,
+        roomTypeId: input.roomTypeId,
+        status: input.status,
+      })
+      .returning();
+
+    await tx.insert(auditLogs).values({
+      actorUserId,
+      action: 'ROOM_CREATED',
+      entityType: 'room',
+      entityId: String(created.id),
+      metadata: {
+        roomNumber: created.roomNumber,
+        floor: created.floor,
+        roomTypeId: created.roomTypeId,
+        status: created.status,
+      },
+    });
+
+    return created;
+  });
+}
+
+export async function updatePhysicalRoom(
+  roomId: number,
+  rawInput: unknown,
+  actorUserId: number
+) {
+  if (!Number.isInteger(roomId) || roomId <= 0) {
+    throw new ValidationError('Invalid room id.');
+  }
+  const parsed = updatePhysicalRoomSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+  const input = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(rooms)
+      .where(eq(rooms.id, roomId));
+    if (!existing) {
+      throw new NotFoundError(`Room ${roomId} not found.`);
+    }
+
+    if (input.roomNumber !== undefined && input.roomNumber !== existing.roomNumber) {
+      const [dup] = await tx
+        .select({ id: rooms.id })
+        .from(rooms)
+        .where(and(eq(rooms.roomNumber, input.roomNumber), ne(rooms.id, roomId)));
+      if (dup) {
+        throw new ConflictError(`Room number "${input.roomNumber}" already exists.`);
+      }
+    }
+
+    if (input.roomTypeId !== undefined && input.roomTypeId !== existing.roomTypeId) {
+      const [rt] = await tx
+        .select({ id: roomTypes.id })
+        .from(roomTypes)
+        .where(eq(roomTypes.id, input.roomTypeId));
+      if (!rt) {
+        throw new NotFoundError(`Room type ${input.roomTypeId} not found.`);
+      }
+
+      const [activeAssigned] = await tx
+        .select({ id: bookings.id, bookingCode: bookings.bookingCode })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.assignedRoomId, roomId),
+            inArray(bookings.status, ['CONFIRMED', 'CHECKED_IN'])
+          )
+        );
+      if (activeAssigned) {
+        throw new ConflictError(
+          `Cannot reassign room type while booking ${activeAssigned.bookingCode} is assigned to this room.`
+        );
+      }
+    }
+
+    if (input.status !== undefined) {
+      const [checkedIn] = await tx
+        .select({ id: bookings.id, bookingCode: bookings.bookingCode })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.assignedRoomId, roomId),
+            eq(bookings.status, 'CHECKED_IN')
+          )
+        );
+      if (checkedIn) {
+        throw new ConflictError(
+          `Cannot change status while guest (${checkedIn.bookingCode}) is checked in.`
+        );
+      }
+    }
+
+    const [updated] = await tx
+      .update(rooms)
+      .set({
+        ...(input.roomNumber !== undefined ? { roomNumber: input.roomNumber } : {}),
+        ...(input.floor !== undefined ? { floor: input.floor } : {}),
+        ...(input.roomTypeId !== undefined ? { roomTypeId: input.roomTypeId } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(rooms.id, roomId))
+      .returning();
+
+    await tx.insert(auditLogs).values({
+      actorUserId,
+      action: 'ROOM_UPDATED',
+      entityType: 'room',
+      entityId: String(updated.id),
+      metadata: {
+        from: {
+          roomNumber: existing.roomNumber,
+          floor: existing.floor,
+          roomTypeId: existing.roomTypeId,
+          status: existing.status,
+        },
+        to: {
+          roomNumber: updated.roomNumber,
+          floor: updated.floor,
+          roomTypeId: updated.roomTypeId,
+          status: updated.status,
+        },
+      },
+    });
+
+    return updated;
+  });
+}
+
+export async function deletePhysicalRoom(roomId: number, actorUserId: number) {
+  if (!Number.isInteger(roomId) || roomId <= 0) {
+    throw new ValidationError('Invalid room id.');
+  }
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(rooms)
+      .where(eq(rooms.id, roomId));
+    if (!existing) {
+      throw new NotFoundError(`Room ${roomId} not found.`);
+    }
+
+    const activeBookings = await tx
+      .select({
+        id: bookings.id,
+        bookingCode: bookings.bookingCode,
+        status: bookings.status,
+      })
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.assignedRoomId, roomId),
+          inArray(bookings.status, ['PENDING_PAYMENT', 'CONFIRMED', 'CHECKED_IN'])
+        )
+      );
+
+    if (activeBookings.length > 0) {
+      const codes = activeBookings.map((b) => b.bookingCode).join(', ');
+      throw new ConflictError(
+        `Cannot delete room ${existing.roomNumber} because it is assigned to active/upcoming reservation(s): ${codes}.`
+      );
+    }
+
+    const [deleted] = await tx
+      .delete(rooms)
+      .where(eq(rooms.id, roomId))
+      .returning();
+
+    await tx.insert(auditLogs).values({
+      actorUserId,
+      action: 'ROOM_DELETED',
+      entityType: 'room',
+      entityId: String(deleted.id),
+      metadata: {
+        roomNumber: deleted.roomNumber,
+        floor: deleted.floor,
+        roomTypeId: deleted.roomTypeId,
+      },
+    });
+
+    return deleted;
   });
 }
 

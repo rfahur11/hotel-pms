@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { formatCurrencyIDR } from '@/lib/format';
 import { saveRecentBooking } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { broadcastParadiseSync } from '@/lib/broadcast';
 
 function CheckoutForm() {
   const router = useRouter();
@@ -85,6 +86,7 @@ function CheckoutForm() {
       if (!res.ok) {
         throw new Error(data?.message ?? `Booking failed (HTTP ${res.status})`);
       }
+      broadcastParadiseSync('booking');
       saveRecentBooking({
         code: data.bookingCode,
         contact: guestEmail || guestPhone,

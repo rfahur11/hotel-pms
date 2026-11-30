@@ -4,6 +4,8 @@ import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { createBooking } from '@/services/booking';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: Request) {
   try {
     let body: unknown;
@@ -14,6 +16,7 @@ export async function POST(request: Request) {
     }
 
     const result = await createBooking(body as never);
+    revalidatePath('/', 'layout');
     revalidatePath('/pms');
     revalidatePath('/pms/front-desk');
     revalidatePath('/pms/room-board');

@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { formatCurrencyIDR, getDefaultStayDates } from '@/lib/format';
+import { broadcastParadiseSync } from '@/lib/broadcast';
 
 export interface LockedRoomTarget {
   id: number;
@@ -194,6 +195,7 @@ export function WalkInBookingModal({
       setGuestEmail('');
       setGuestPhone('');
       setOpen(false);
+      broadcastParadiseSync('booking');
       onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create booking.');
@@ -209,7 +211,7 @@ export function WalkInBookingModal({
           render={
             <Button
               type="button"
-              className="gap-1.5 bg-[#133C2D] text-xs text-white hover:bg-[#0F2D25]"
+              className="gap-1.5 bg-[var(--brand-accent)] text-xs text-white hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" />
               Walk-in Booking
@@ -396,7 +398,7 @@ export function WalkInBookingModal({
             <Button
               type="submit"
               disabled={submitting}
-              className="bg-[#133C2D] text-white hover:bg-[#0F2D25]"
+              className="bg-[var(--brand-accent)] text-white hover:opacity-90"
             >
               {submitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {lockedRoom ? 'Confirm & Check-In' : 'Create Reservation'}

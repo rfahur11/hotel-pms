@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertCircle,
   ArrowRight,
   Car,
   Check,
@@ -35,9 +36,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import type { BallroomGallerySlot, BallroomSeatingLayout } from '@/db/schema';
 import { buildBallroomWhatsAppMessage, useLanguage } from '@/lib/i18n';
 import { getThemeTokens, type ThemePreset } from '@/lib/themes';
 import { cn } from '@/lib/utils';
+import { broadcastParadiseSync } from '@/lib/broadcast';
 
 type EventTypeOption =
   | 'Wedding'
@@ -45,181 +48,156 @@ type EventTypeOption =
   | 'Reunion / Gathering'
   | 'Other';
 
-interface BallroomPackage {
-  id: string;
-  name: string;
-  eventType: EventTypeOption;
-  badge: string;
-  subtitle: string;
-  highlights: string[];
+export interface PublicBallroomProfile {
+  id: number;
+  galleryImages: BallroomGallerySlot[];
+  totalArea: string;
+  ceilingHeight: string;
+  parkingCapacity: string;
+  stageSoundSpec: string;
+  wifiSpec: string;
+  virtualTourUrl: string;
+  seatingLayouts: BallroomSeatingLayout[];
 }
 
-const GALLERY_ITEMS = [
-  {
-    src: '/images/paradise/ballroom.jpg',
-    title: 'Grand Aula Ballroom — Wedding Banquet',
-    caption: 'Main Hall · Round-Table Reception Setup',
-  },
-  {
-    src: '/images/paradise/hero.jpg',
-    title: 'Direct Courtyard Parking & Drop-Off',
-    caption: '60+ Vehicles · Step-Free Access',
-  },
-  {
-    src: '/images/paradise/room-suite.jpg',
-    title: 'VIP Bridal & Executive Holding Suite',
-    caption: 'Private Lounge & Dressing Room',
-  },
-  {
-    src: '/images/paradise/room-deluxe.jpg',
-    title: 'Corporate Seminar & Guest Accommodations',
-    caption: 'Adjacent Suites for Event Hosts',
-  },
-  {
-    src: '/images/paradise/room-standard.jpg',
-    title: 'Guest Group Stay Wing',
-    caption: 'Special Block Rates for Attendees',
-  },
-] as const;
+export interface PublicBallroomPackage {
+  id: number;
+  slug: string;
+  eventType: string;
+  badgeId: string;
+  badgeEn: string;
+  titleId: string;
+  titleEn: string;
+  subtitleId: string;
+  subtitleEn: string;
+  inclusionsId: string[];
+  inclusionsEn: string[];
+  sortOrder: number;
+  isActive: boolean;
+}
 
-const TECH_SPECS = [
-  { icon: Maximize2, label: 'Total Area', value: '520 m²' },
-  { icon: MoveVertical, label: 'Ceiling Height', value: '5.5 Meters' },
-  { icon: Car, label: 'Courtyard Parking', value: '60+ Vehicles' },
-  { icon: Mic2, label: 'Stage & Sound', value: 'Pro Audio + Lighting' },
-  { icon: Wifi, label: 'Connectivity', value: '100 Mbps Fiber Wi-Fi' },
-] as const;
+interface BallroomClientProps {
+  profile: PublicBallroomProfile | null;
+  packages: PublicBallroomPackage[];
+  hotelName: string;
+  hotelPhone: string;
+  themePreset: ThemePreset;
+}
 
-const SEATING_LAYOUTS = [
-  {
-    name: 'Wedding Banquet (Round Table)',
-    capacity: 'Up to 350 guests',
-    detail: '10-seat banquet rounds with central aisle, pelaminan stage, and catering stations.',
-  },
-  {
-    name: 'Theater Style (Seminar / Graduation)',
-    capacity: 'Up to 500 guests',
-    detail: 'High-capacity forward-facing rows ideal for keynote talks, ceremonies, and town halls.',
-  },
-  {
-    name: 'Classroom Style (Training / Workshop)',
-    capacity: 'Up to 180 guests',
-    detail: 'Writing tables with power access, dual projection sightlines, and notepad setup.',
-  },
-  {
-    name: 'U-Shape (Executive / Government Meeting)',
-    capacity: 'Up to 80 guests',
-    detail: 'Open-center leadership table supporting face-to-face discussion and podium audio.',
-  },
-] as const;
-
-const PACKAGES: BallroomPackage[] = [
-  {
-    id: 'wedding',
-    name: 'Intimate & Grand Wedding Package',
-    eventType: 'Wedding',
-    badge: 'Most Popular',
-    subtitle: 'Complete Sidareja reception hall with host suite',
-    highlights: [
-      'Complimentary 1-night stay at VIP Suite',
-      'Private bridal & family holding room',
-      'Standard stage platform & sound system',
-      'Dedicated courtyard parking marshals',
-    ],
-  },
-  {
-    id: 'seminar',
-    name: 'Corporate & Government Seminar Package',
-    eventType: 'Seminar / Corporate',
-    badge: 'Full-Day / Half-Day',
-    subtitle: 'Turnkey conference setup for regional teams & institutions',
-    highlights: [
-      'Flexible Full-Day or Half-Day hall rental',
-      'HD projector / LED screen & wireless mics',
-      '2x coffee breaks & Indonesian buffet lunch',
-      '100 Mbps dedicated Wi-Fi & writing kits',
-    ],
-  },
-  {
-    id: 'reunion',
-    name: 'Reunion & Family Gathering Package',
-    eventType: 'Reunion / Gathering',
-    badge: 'Group Value',
-    subtitle: 'Warm celebration space for alumni, arisan & family milestones',
-    highlights: [
-      'Flexible family-style or buffet catering',
-      'Acoustic sound setup & MC microphone',
-      'Special group discount on Deluxe & Family rooms',
-      'Extended late-evening courtyard access',
-    ],
-  },
-];
-
-export function BallroomClient() {
+export function BallroomClient({
+  profile,
+  packages,
+  hotelName,
+  hotelPhone,
+  themePreset,
+}: BallroomClientProps) {
   const { locale, t } = useLanguage();
-  const [hotelName, setHotelName] = useState('Hotel Paradise Sidareja');
-  const [hotelPhone, setHotelPhone] = useState('+62 813-9534-3349');
-  const [themePreset, setThemePreset] = useState<ThemePreset>('tropical-resort');
-
   const [eventType, setEventType] = useState<EventTypeOption>('Wedding');
   const [preferredDate, setPreferredDate] = useState('');
   const [guestCount, setGuestCount] = useState('150');
   const [contactName, setContactName] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedUrl, setSubmittedUrl] = useState<string | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch('/api/settings');
-        if (!res.ok) return;
-        const json = await res.json();
-        if (cancelled || !json?.settings) return;
-        if (json.settings.hotelName) setHotelName(json.settings.hotelName);
-        if (json.settings.phone) setHotelPhone(json.settings.phone);
-        if (json.settings.themePreset) setThemePreset(json.settings.themePreset);
-      } catch {
-        // Use default hotel metadata if settings endpoint unavailable
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const tokens = getThemeTokens(themePreset);
-  const waDigits = hotelPhone.replace(/[^\d]/g, '') || '6281395343349';
+  const waDigits = hotelPhone.replace(/[^\d]/g, '');
 
-  function handleSelectPackage(pkg: BallroomPackage) {
-    setEventType(pkg.eventType);
-    setNotes(`Interested in: ${pkg.name}`);
+  const gallery = profile?.galleryImages ?? [];
+  const seatingLayouts = profile?.seatingLayouts ?? [];
+
+  const techSpecs = profile
+    ? [
+        { icon: Maximize2, label: t.ballroom.specArea, value: profile.totalArea },
+        { icon: MoveVertical, label: t.ballroom.specCeiling, value: profile.ceilingHeight },
+        {
+          icon: Car,
+          label: t.ballroom.specParking,
+          value: `${profile.parkingCapacity} ${t.ballroom.vehiclesSuffix}`,
+        },
+        { icon: Mic2, label: t.ballroom.specSound, value: profile.stageSoundSpec },
+        { icon: Wifi, label: t.ballroom.specWifi, value: profile.wifiSpec },
+      ]
+    : [];
+
+  function handleSelectPackage(pkg: PublicBallroomPackage) {
+    const validTypes: EventTypeOption[] = [
+      'Wedding',
+      'Seminar / Corporate',
+      'Reunion / Gathering',
+      'Other',
+    ];
+    const nextType = validTypes.includes(pkg.eventType as EventTypeOption)
+      ? (pkg.eventType as EventTypeOption)
+      : 'Other';
+    setEventType(nextType);
+    const title = locale === 'id' ? pkg.titleId : pkg.titleEn;
+    setNotes(`${t.ballroom.interestedPrefix} ${title}`);
     setSubmittedUrl(null);
+    setSubmitError(null);
     const el = document.getElementById('ballroom-inquiry');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
-  function handleInquirySubmit(e: React.FormEvent) {
+  async function handleInquirySubmit(e: React.FormEvent) {
     e.preventDefault();
-    const text = buildBallroomWhatsAppMessage({
-      locale,
-      hotelName,
-      eventType,
-      preferredDate,
-      guestCount,
-      contactName,
-      whatsappNumber,
-      notes,
-    });
+    setSubmitting(true);
+    setSubmitError(null);
 
-    const url = `https://wa.me/${waDigits}?text=${encodeURIComponent(text)}`;
-    setSubmittedUrl(url);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    try {
+      const res = await fetch('/api/ballroom/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventType,
+          preferredDate,
+          guestCount: Number(guestCount),
+          contactName,
+          whatsappNumber,
+          notes,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.message ?? `HTTP ${res.status}`);
+      }
+      broadcastParadiseSync('ballroom');
+
+      const localizedEventType = t.ballroom.eventTypes[eventType] ?? eventType;
+      const text = buildBallroomWhatsAppMessage({
+        locale,
+        hotelName,
+        eventType: localizedEventType,
+        preferredDate,
+        guestCount,
+        contactName,
+        whatsappNumber,
+        notes,
+      });
+
+      if (waDigits) {
+        const url = `https://wa.me/${waDigits}?text=${encodeURIComponent(text)}`;
+        setSubmittedUrl(url);
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        setSubmittedUrl('#submitted');
+      }
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Failed to submit inquiry.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
+
+  const primaryImage = gallery[0];
+  const secondaryImages = gallery.slice(1, 5);
 
   return (
     <div className={`min-h-screen ${tokens.pageBg}`}>
@@ -263,40 +241,48 @@ export function BallroomClient() {
           </div>
 
           {/* Asymmetric Bento Ballroom Gallery */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4 md:grid-rows-2">
-            <div className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#E6E1D6] bg-stone-100 md:col-span-2 md:row-span-2 md:aspect-auto md:min-h-[380px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={GALLERY_ITEMS[0].src}
-                alt={GALLERY_ITEMS[0].title}
-                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-5 text-white">
-                <p className="font-serif text-lg font-semibold">
-                  {GALLERY_ITEMS[0].title}
-                </p>
-                <p className="text-xs text-white/85">{GALLERY_ITEMS[0].caption}</p>
-              </div>
-            </div>
-
-            {GALLERY_ITEMS.slice(1).map((item) => (
-              <div
-                key={item.title}
-                className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#E6E1D6] bg-stone-100 md:aspect-auto md:min-h-[184px]"
-              >
+          {primaryImage && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-4 md:grid-rows-2">
+              <div className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#E6E1D6] bg-stone-100 md:col-span-2 md:row-span-2 md:aspect-auto md:min-h-[380px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={item.src}
-                  alt={item.title}
+                  src={primaryImage.url}
+                  alt={locale === 'id' ? primaryImage.titleId : primaryImage.titleEn}
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent p-3.5 text-white">
-                  <p className="text-xs font-semibold">{item.title}</p>
-                  <p className="text-[11px] text-white/80">{item.caption}</p>
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-5 text-white">
+                  <p className="font-serif text-lg font-semibold">
+                    {locale === 'id' ? primaryImage.titleId : primaryImage.titleEn}
+                  </p>
+                  <p className="text-xs text-white/85">
+                    {locale === 'id' ? primaryImage.captionId : primaryImage.captionEn}
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+
+              {secondaryImages.map((item, idx) => (
+                <div
+                  key={`${item.url}-${idx}`}
+                  className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#E6E1D6] bg-stone-100 md:aspect-auto md:min-h-[184px]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.url}
+                    alt={locale === 'id' ? item.titleId : item.titleEn}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent p-3.5 text-white">
+                    <p className="text-xs font-semibold">
+                      {locale === 'id' ? item.titleId : item.titleEn}
+                    </p>
+                    <p className="text-[11px] text-white/80">
+                      {locale === 'id' ? item.captionId : item.captionEn}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Main Content + Sticky Inquiry Sidebar */}
@@ -304,68 +290,72 @@ export function BallroomClient() {
           {/* Left Column */}
           <div className="space-y-12 lg:col-span-7 xl:col-span-8">
             {/* Technical Specifications Bar */}
-            <section className="space-y-4">
-              <h2 className="font-serif text-2xl font-semibold text-[#133C2D]">
-                {t.ballroom.specsTitle}
-              </h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {TECH_SPECS.map((spec) => {
-                  const Icon = spec.icon;
-                  return (
-                    <div
-                      key={spec.label}
-                      className="rounded-xl border border-[#E6E1D6] bg-white p-4 shadow-2xs"
-                    >
-                      <Icon className="h-4 w-4 text-[#133C2D]" />
-                      <p className="mt-2.5 text-[11px] font-medium text-[#5C6660]">
-                        {spec.label}
-                      </p>
-                      <p className="mt-0.5 font-mono text-sm font-semibold text-[#133C2D]">
-                        {spec.value}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+            {techSpecs.length > 0 && (
+              <section className="space-y-4">
+                <h2 className="font-serif text-2xl font-semibold text-[#133C2D]">
+                  {t.ballroom.specsTitle}
+                </h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  {techSpecs.map((spec) => {
+                    const Icon = spec.icon;
+                    return (
+                      <div
+                        key={spec.label}
+                        className="rounded-xl border border-[#E6E1D6] bg-white p-4 shadow-2xs"
+                      >
+                        <Icon className="h-4 w-4 text-[#133C2D]" />
+                        <p className="mt-2.5 text-[11px] font-medium text-[#5C6660]">
+                          {spec.label}
+                        </p>
+                        <p className="mt-0.5 font-mono text-sm font-semibold text-[#133C2D]">
+                          {spec.value}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Seating Configurations Grid */}
-            <section className="space-y-4">
-              <div>
-                <h2 className="font-serif text-2xl font-semibold text-[#133C2D]">
-                  {t.ballroom.seatingTitle}
-                </h2>
-                <p className="mt-1 text-xs text-[#5C6660]">
-                  {t.ballroom.seatingSub}
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {SEATING_LAYOUTS.map((layout) => (
-                  <div
-                    key={layout.name}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-2xs"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-serif text-lg font-semibold text-[#133C2D]">
-                          {layout.name}
-                        </h3>
-                        <Badge
-                          variant="outline"
-                          className="shrink-0 border-[#D6CFC0] bg-[#E8F1EC] font-mono text-[11px] font-semibold text-[#133C2D]"
-                        >
-                          <Users className="mr-1 h-3 w-3" />
-                          {layout.capacity}
-                        </Badge>
+            {seatingLayouts.length > 0 && (
+              <section className="space-y-4">
+                <div>
+                  <h2 className="font-serif text-2xl font-semibold text-[#133C2D]">
+                    {t.ballroom.seatingTitle}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#5C6660]">
+                    {t.ballroom.seatingSub}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {seatingLayouts.map((layout) => (
+                    <div
+                      key={layout.key}
+                      className="flex flex-col justify-between rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-2xs"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-serif text-lg font-semibold text-[#133C2D]">
+                            {locale === 'id' ? layout.nameId : layout.nameEn}
+                          </h3>
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 border-[#D6CFC0] bg-[#E8F1EC] font-mono text-[11px] font-semibold text-[#133C2D]"
+                          >
+                            <Users className="mr-1 h-3 w-3" />
+                            {locale === 'id' ? layout.capacityId : layout.capacityEn}
+                          </Badge>
+                        </div>
+                        <p className="text-xs leading-5 text-[#5C6660]">
+                          {locale === 'id' ? layout.detailId : layout.detailEn}
+                        </p>
                       </div>
-                      <p className="text-xs leading-5 text-[#5C6660]">
-                        {layout.detail}
-                      </p>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Curated Event & Stay Packages */}
             <section className="space-y-4">
@@ -378,54 +368,71 @@ export function BallroomClient() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {PACKAGES.map((pkg) => (
-                  <article
-                    key={pkg.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-2xs"
-                  >
-                    <div className="space-y-3">
-                      <Badge
-                        variant="outline"
-                        className="border-[#D6CFC0] bg-[#F7F5F0] text-[10px] font-semibold text-[#133C2D]"
-                      >
-                        {pkg.badge}
-                      </Badge>
-                      <div>
-                        <h3 className="font-serif text-lg font-semibold text-[#133C2D]">
-                          {pkg.name}
-                        </h3>
-                        <p className="mt-1 text-xs text-[#5C6660]">
-                          {pkg.subtitle}
-                        </p>
-                      </div>
-                      <ul className="space-y-2 border-t border-[#E6E1D6] pt-3">
-                        {pkg.highlights.map((item) => (
-                          <li
-                            key={item}
-                            className="flex items-start gap-2 text-xs text-[#3E4741]"
-                          >
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+              {packages.length === 0 ? (
+                <div className="rounded-2xl border border-[#E6E1D6] bg-white p-8 text-center text-xs text-[#5C6660]">
+                  {t.ballroom.noPackages}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  {packages.map((pkg) => {
+                    const badgeText = locale === 'id' ? pkg.badgeId : pkg.badgeEn;
+                    const titleText = locale === 'id' ? pkg.titleId : pkg.titleEn;
+                    const subtitleText =
+                      locale === 'id' ? pkg.subtitleId : pkg.subtitleEn;
+                    const highlights =
+                      locale === 'id' ? pkg.inclusionsId : pkg.inclusionsEn;
 
-                    <Button
-                      type="button"
-                      onClick={() => handleSelectPackage(pkg)}
-                      className={cn(
-                        'mt-5 w-full gap-1.5 text-xs font-semibold',
-                        tokens.primaryBtn,
-                      )}
-                    >
-                      {t.ballroom.inquirePackage}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </article>
-                ))}
-              </div>
+                    return (
+                      <article
+                        key={pkg.id}
+                        className="flex flex-col justify-between rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-2xs"
+                      >
+                        <div className="space-y-3">
+                          {badgeText && (
+                            <Badge
+                              variant="outline"
+                              className="border-[#D6CFC0] bg-[#F7F5F0] text-[10px] font-semibold text-[#133C2D]"
+                            >
+                              {badgeText}
+                            </Badge>
+                          )}
+                          <div>
+                            <h3 className="font-serif text-lg font-semibold text-[#133C2D]">
+                              {titleText}
+                            </h3>
+                            <p className="mt-1 text-xs text-[#5C6660]">
+                              {subtitleText}
+                            </p>
+                          </div>
+                          <ul className="space-y-2 border-t border-[#E6E1D6] pt-3">
+                            {highlights.map((item, idx) => (
+                              <li
+                                key={`${pkg.id}-${idx}`}
+                                className="flex items-start gap-2 text-xs text-[#3E4741]"
+                              >
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <Button
+                          type="button"
+                          onClick={() => handleSelectPackage(pkg)}
+                          className={cn(
+                            'mt-5 w-full gap-1.5 text-xs font-semibold',
+                            tokens.primaryBtn,
+                          )}
+                        >
+                          {t.ballroom.inquirePackage}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           </div>
 
@@ -444,30 +451,37 @@ export function BallroomClient() {
                 </p>
               </div>
 
+              {submitError && (
+                <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
               {submittedUrl && (
                 <div className="mt-4 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
                   <div className="flex items-center gap-2 font-semibold">
                     <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                    <span>Inquiry prepared for WhatsApp</span>
+                    <span>{t.ballroom.inquiryPrepared}</span>
                   </div>
-                  <p className="text-emerald-800">
-                    If WhatsApp did not open automatically, click below to send your event inquiry.
-                  </p>
-                  <a
-                    href={submittedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#133C2D] underline"
-                  >
-                    Open WhatsApp Message
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </a>
+                  <p className="text-emerald-800">{t.ballroom.inquiryFallback}</p>
+                  {submittedUrl !== '#submitted' && (
+                    <a
+                      href={submittedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-[#133C2D] underline"
+                    >
+                      {t.ballroom.openWhatsApp}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                 </div>
               )}
 
-              <form onSubmit={handleInquirySubmit} className="mt-5 space-y-4">
+              <form onSubmit={(e) => void handleInquirySubmit(e)} className="mt-5 space-y-4">
                 <div className="space-y-1.5">
-                  <Label>Event Type</Label>
+                  <Label>{t.ballroom.eventType}</Label>
                   <Select
                     value={eventType}
                     onValueChange={(val) => {
@@ -475,24 +489,30 @@ export function BallroomClient() {
                     }}
                   >
                     <SelectTrigger className="w-full text-xs">
-                      <SelectValue>{eventType}</SelectValue>
+                      <SelectValue>
+                        {t.ballroom.eventTypes[eventType] ?? eventType}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Wedding">Wedding</SelectItem>
+                      <SelectItem value="Wedding">
+                        {t.ballroom.eventTypes.Wedding}
+                      </SelectItem>
                       <SelectItem value="Seminar / Corporate">
-                        Seminar / Corporate
+                        {t.ballroom.eventTypes['Seminar / Corporate']}
                       </SelectItem>
                       <SelectItem value="Reunion / Gathering">
-                        Reunion / Gathering
+                        {t.ballroom.eventTypes['Reunion / Gathering']}
                       </SelectItem>
-                      <SelectItem value="Other">Other</SelectItem>
+                      <SelectItem value="Other">
+                        {t.ballroom.eventTypes.Other}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="eq-date">Preferred Date</Label>
+                    <Label htmlFor="eq-date">{t.ballroom.preferredDate}</Label>
                     <Input
                       id="eq-date"
                       type="date"
@@ -503,13 +523,13 @@ export function BallroomClient() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="eq-guests">Est. Guests</Label>
+                    <Label htmlFor="eq-guests">{t.ballroom.estGuests}</Label>
                     <Input
                       id="eq-guests"
                       type="number"
                       required
                       min={10}
-                      max={600}
+                      max={2000}
                       value={guestCount}
                       onChange={(e) => setGuestCount(e.target.value)}
                       className="font-mono text-xs"
@@ -518,19 +538,19 @@ export function BallroomClient() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="eq-contact">Contact Name / Organization</Label>
+                  <Label htmlFor="eq-contact">{t.ballroom.contactName}</Label>
                   <Input
                     id="eq-contact"
                     required
                     minLength={2}
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
-                    placeholder="Budi Santoso / PT Maju"
+                    placeholder={t.ballroom.contactPlaceholder}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="eq-wa">WhatsApp Number</Label>
+                  <Label htmlFor="eq-wa">{t.ballroom.whatsappNumber}</Label>
                   <Input
                     id="eq-wa"
                     required
@@ -543,23 +563,27 @@ export function BallroomClient() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="eq-notes">Notes &amp; Requirements</Label>
+                  <Label htmlFor="eq-notes">{t.ballroom.notes}</Label>
                   <textarea
                     id="eq-notes"
                     rows={3}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Stage setup, catering preferences, or guest room blocks..."
+                    placeholder={t.ballroom.notesPlaceholder}
                     className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   />
                 </div>
 
                 <Button
                   type="submit"
-                  className={cn('w-full gap-2 py-2.5 text-xs font-semibold', tokens.primaryBtn)}
+                  disabled={submitting}
+                  className={cn(
+                    'w-full gap-2 py-2.5 text-xs font-semibold',
+                    tokens.primaryBtn,
+                  )}
                 >
                   <Send className="h-3.5 w-3.5" />
-                  {t.ballroom.sendInquiry}
+                  {submitting ? '...' : t.ballroom.sendInquiry}
                 </Button>
               </form>
             </div>
@@ -567,41 +591,57 @@ export function BallroomClient() {
         </div>
       </main>
 
-      {/* 360° Virtual Tour Placeholder Modal */}
+      {/* 360° Virtual Tour Modal */}
       <Dialog open={tourOpen} onOpenChange={setTourOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-serif text-xl text-[#133C2D]">
               <Compass className="h-5 w-5 text-[#C59B40]" />
-              360° Virtual Ballroom Tour
+              {t.ballroom.virtualTourTitle}
             </DialogTitle>
-            <DialogDescription>
-              Interactive panoramic walkthrough of our 520 m² Aula &amp; Ballroom is being prepared. In the meantime, you can schedule a live video or in-person site visit with our events coordinator.
-            </DialogDescription>
+            <DialogDescription>{t.ballroom.virtualTourDesc}</DialogDescription>
           </DialogHeader>
-          <div className="overflow-hidden rounded-xl border border-[#E6E1D6]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/paradise/ballroom.jpg"
-              alt="Aula Ballroom preview"
-              className="aspect-video w-full object-cover"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
+          {primaryImage && (
+            <div className="overflow-hidden rounded-xl border border-[#E6E1D6]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={primaryImage.url}
+                alt={locale === 'id' ? primaryImage.titleId : primaryImage.titleEn}
+                className="aspect-video w-full object-cover"
+              />
+            </div>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setTourOpen(false)}>
-              Close
+              {t.ballroom.closeBtn}
             </Button>
-            <a
-              href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
-                `Halo ${hotelName}, saya ingin menjadwalkan survei lokasi / video walkthrough Aula & Ballroom.`,
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#133C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F3024]"
-            >
-              Schedule Site Visit
-              <ArrowRight className="h-3.5 w-3.5" />
-            </a>
+            {profile?.virtualTourUrl ? (
+              <a
+                href={profile.virtualTourUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#133C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F3024]"
+              >
+                {t.ballroom.openVirtualTour}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              waDigits && (
+                <a
+                  href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                    locale === 'id'
+                      ? `Halo ${hotelName}, saya ingin menjadwalkan survei lokasi / video walkthrough Aula & Ballroom.`
+                      : `Hello ${hotelName}, I would like to schedule a site visit / video walkthrough of the Aula & Ballroom.`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#133C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F3024]"
+                >
+                  {t.ballroom.scheduleVisit}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </a>
+              )
+            )}
           </div>
         </DialogContent>
       </Dialog>

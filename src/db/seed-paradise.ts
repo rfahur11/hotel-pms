@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
-import { eq, ilike, notInArray } from 'drizzle-orm';
+import { ilike, notInArray } from 'drizzle-orm';
 import { db, pool } from './index';
 import {
+  ballroomPackages,
+  ballroomProfile,
   bookings,
+  featuredPackages,
   folios,
   hotelSettings,
   rooms,
@@ -282,6 +285,293 @@ async function seedParadise() {
         balanceCents: 450_000,
       });
     }
+  }
+
+  // 8. Idempotently upsert the 3 Featured Packages keyed on unique slug
+  const defaultPackages = [
+    {
+      slug: 'sidareja-executive-overnight',
+      tag: 'Business & Transit',
+      tagId: 'Bisnis & Transit',
+      title: 'Sidareja Executive Overnight',
+      titleId: 'Paket Menginap Eksekutif Sidareja',
+      description:
+        'Superior AC or Deluxe King stay with direct courtyard parking, high-speed Wi-Fi, and express morning check-out.',
+      descriptionId:
+        'Menginap nyaman di kamar Superior AC atau Deluxe King dengan parkir halaman langsung, Wi-Fi cepat, dan check-out pagi ekspres.',
+      highlight: 'Flexible Pay-at-Hotel',
+      highlightId: 'Fleksibel Bayar di Hotel',
+      targetUrl: '/rooms/deluxe-king',
+      ctaLabel: 'Check Dates',
+      ctaLabelId: 'Cek Tanggal',
+      isActive: true,
+      sortOrder: 0,
+    },
+    {
+      slug: 'weekend-family-suite',
+      tag: 'Family Retreat',
+      tagId: 'Liburan Keluarga',
+      title: 'Weekend Family Suite',
+      titleId: 'Suite Keluarga Akhir Pekan',
+      description:
+        'Spacious VIP Suite accommodation for up to 4 guests, steps from Alun-Alun Sidareja and culinary spots.',
+      descriptionId:
+        'Akomodasi VIP Suite luas untuk hingga 4 tamu, selangkah dari Alun-Alun Sidareja dan pusat kuliner lokal.',
+      highlight: 'Breakfast Included',
+      highlightId: 'Termasuk Sarapan',
+      targetUrl: '/rooms/vip-suite',
+      ctaLabel: 'Check Dates',
+      ctaLabelId: 'Cek Tanggal',
+      isActive: true,
+      sortOrder: 1,
+    },
+    {
+      slug: 'ballroom-vip-stay-bundle',
+      tag: 'Celebrations & Events',
+      tagId: 'Pernikahan & Acara',
+      title: 'Ballroom + VIP Stay Bundle',
+      titleId: 'Paket Bundling Ballroom + VIP Stay',
+      description:
+        'Full Aula Ballroom setup for weddings, reunions, or seminars paired with reserved VIP Suites for family hosts.',
+      descriptionId:
+        'Paket lengkap Aula Ballroom untuk pernikahan, reuni, atau seminar dipadukan dengan VIP Suite untuk keluarga tuan rumah.',
+      highlight: 'Custom Event Capacity',
+      highlightId: 'Kapasitas Acara Fleksibel',
+      targetUrl: '/ballroom',
+      ctaLabel: 'Inquire Bundle',
+      ctaLabelId: 'Tanya Paket',
+      isActive: true,
+      sortOrder: 2,
+    },
+  ];
+
+  for (const pkg of defaultPackages) {
+    await db
+      .insert(featuredPackages)
+      .values({ ...pkg, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: featuredPackages.slug,
+        set: {
+          tag: pkg.tag,
+          tagId: pkg.tagId,
+          title: pkg.title,
+          titleId: pkg.titleId,
+          description: pkg.description,
+          descriptionId: pkg.descriptionId,
+          highlight: pkg.highlight,
+          highlightId: pkg.highlightId,
+          targetUrl: pkg.targetUrl,
+          ctaLabel: pkg.ctaLabel,
+          ctaLabelId: pkg.ctaLabelId,
+          isActive: pkg.isActive,
+          sortOrder: pkg.sortOrder,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  // 8. Seed Ballroom Profile & Packages (idempotent)
+  const defaultGallery = [
+    {
+      url: '/images/paradise/ballroom.jpg',
+      titleId: 'Grand Aula Ballroom — Resepsi Pernikahan',
+      titleEn: 'Grand Aula Ballroom — Wedding Banquet',
+      captionId: 'Aula Utama · Penataan Meja Bundar Resepsi',
+      captionEn: 'Main Hall · Round-Table Reception Setup',
+    },
+    {
+      url: '/images/paradise/hero.jpg',
+      titleId: 'Parkir Halaman & Area Drop-Off Langsung',
+      titleEn: 'Direct Courtyard Parking & Drop-Off',
+      captionId: '60+ Kendaraan · Akses Ramah Kursi Roda',
+      captionEn: '60+ Vehicles · Step-Free Access',
+    },
+    {
+      url: '/images/paradise/room-suite.jpg',
+      titleId: 'Suite Rias Pengantin & Ruang Tunggu VIP',
+      titleEn: 'VIP Bridal & Executive Holding Suite',
+      captionId: 'Lounge Pribadi & Ruang Persiapan',
+      captionEn: 'Private Lounge & Dressing Room',
+    },
+    {
+      url: '/images/paradise/room-deluxe.jpg',
+      titleId: 'Akomodasi Tamu Seminar & Korporasi',
+      titleEn: 'Corporate Seminar & Guest Accommodations',
+      captionId: 'Kamar Terhubung untuk Panitia & Pembicara',
+      captionEn: 'Adjacent Suites for Event Hosts',
+    },
+    {
+      url: '/images/paradise/room-standard.jpg',
+      titleId: 'Sayap Penginapan Rombongan Tamu',
+      titleEn: 'Guest Group Stay Wing',
+      captionId: 'Tarif Khusus Rombongan untuk Peserta Acara',
+      captionEn: 'Special Block Rates for Attendees',
+    },
+  ];
+
+  const defaultLayouts = [
+    {
+      key: 'banquet',
+      nameId: 'Jamuan Pernikahan (Meja Bundar)',
+      nameEn: 'Wedding Banquet (Round Table)',
+      capacityId: 'Hingga 350 tamu',
+      capacityEn: 'Up to 350 guests',
+      detailId: 'Meja bundar 10 kursi dengan lorong utama, panggung pelaminan, dan area prasmanan.',
+      detailEn: '10-seat banquet rounds with central aisle, pelaminan stage, and catering stations.',
+    },
+    {
+      key: 'theater',
+      nameId: 'Gaya Teater (Seminar / Wisuda)',
+      nameEn: 'Theater Style (Seminar / Graduation)',
+      capacityId: 'Hingga 500 tamu',
+      capacityEn: 'Up to 500 guests',
+      detailId: 'Barisan kursi menghadap panggung berkapasitas besar untuk seminar, wisuda, dan rapat akbar.',
+      detailEn: 'High-capacity forward-facing rows ideal for keynote talks, ceremonies, and town halls.',
+    },
+    {
+      key: 'classroom',
+      nameId: 'Gaya Kelas (Pelatihan / Workshop)',
+      nameEn: 'Classroom Style (Training / Workshop)',
+      capacityId: 'Hingga 180 tamu',
+      capacityEn: 'Up to 180 guests',
+      detailId: 'Meja tulis dengan akses listrik, pandangan proyektor ganda, dan perlengkapan catatan.',
+      detailEn: 'Writing tables with power access, dual projection sightlines, and notepad setup.',
+    },
+    {
+      key: 'ushape',
+      nameId: 'Bentuk U (Rapat Eksekutif / Dinas)',
+      nameEn: 'U-Shape (Executive / Government Meeting)',
+      capacityId: 'Hingga 80 tamu',
+      capacityEn: 'Up to 80 guests',
+      detailId: 'Meja rapat terbuka di tengah untuk diskusi tatap muka dan dukungan podium audio.',
+      detailEn: 'Open-center leadership table supporting face-to-face discussion and podium audio.',
+    },
+  ];
+
+  await db
+    .insert(ballroomProfile)
+    .values({
+      id: 1,
+      galleryImages: defaultGallery,
+      totalArea: '520 m²',
+      ceilingHeight: '5.5 m',
+      parkingCapacity: '60+',
+      stageSoundSpec: 'Pro Audio + Lighting',
+      wifiSpec: '100 Mbps Fiber Wi-Fi',
+      virtualTourUrl: '',
+      seatingLayouts: defaultLayouts,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: ballroomProfile.id,
+      set: {
+        galleryImages: defaultGallery,
+        totalArea: '520 m²',
+        ceilingHeight: '5.5 m',
+        parkingCapacity: '60+',
+        stageSoundSpec: 'Pro Audio + Lighting',
+        wifiSpec: '100 Mbps Fiber Wi-Fi',
+        seatingLayouts: defaultLayouts,
+        updatedAt: new Date(),
+      },
+    });
+
+  const defaultBallroomPackages = [
+    {
+      slug: 'wedding-package',
+      eventType: 'Wedding',
+      badgeId: 'Paling Diminati',
+      badgeEn: 'Most Popular',
+      titleId: 'Paket Pernikahan Intimate & Grand',
+      titleEn: 'Intimate & Grand Wedding Package',
+      subtitleId: 'Gedung resepsi lengkap di Sidareja beserta suite pengantin',
+      subtitleEn: 'Complete Sidareja reception hall with host suite',
+      inclusionsId: [
+        'Gratis menginap 1 malam di VIP Suite',
+        'Ruang tunggu & rias pengantin pribadi',
+        'Panggung standar & sistem tata suara',
+        'Petugas pengatur parkir halaman khusus',
+      ],
+      inclusionsEn: [
+        'Complimentary 1-night stay at VIP Suite',
+        'Private bridal & family holding room',
+        'Standard stage platform & sound system',
+        'Dedicated courtyard parking marshals',
+      ],
+      sortOrder: 0,
+      isActive: true,
+    },
+    {
+      slug: 'seminar-package',
+      eventType: 'Seminar / Corporate',
+      badgeId: 'Full-Day / Half-Day',
+      badgeEn: 'Full-Day / Half-Day',
+      titleId: 'Paket Seminar Korporasi & Instansi',
+      titleEn: 'Corporate & Government Seminar Package',
+      subtitleId: 'Penataan konferensi siap pakai untuk tim regional & dinas',
+      subtitleEn: 'Turnkey conference setup for regional teams & institutions',
+      inclusionsId: [
+        'Sewa aula fleksibel Full-Day atau Half-Day',
+        'Proyektor HD / layar LED & mikrofon nirkabel',
+        '2x coffee break & makan siang prasmanan Nusantara',
+        'Wi-Fi Fiber 100 Mbps & perlengkapan seminar',
+      ],
+      inclusionsEn: [
+        'Flexible Full-Day or Half-Day hall rental',
+        'HD projector / LED screen & wireless mics',
+        '2x coffee breaks & Indonesian buffet lunch',
+        '100 Mbps dedicated Wi-Fi & writing kits',
+      ],
+      sortOrder: 1,
+      isActive: true,
+    },
+    {
+      slug: 'reunion-package',
+      eventType: 'Reunion / Gathering',
+      badgeId: 'Nilai Rombongan',
+      badgeEn: 'Group Value',
+      titleId: 'Paket Reuni & Pertemuan Keluarga',
+      titleEn: 'Reunion & Family Gathering Package',
+      subtitleId: 'Ruang perayaan hangat untuk reuni alumni, arisan & acara keluarga',
+      subtitleEn: 'Warm celebration space for alumni, arisan & family milestones',
+      inclusionsId: [
+        'Pilihan hidangan prasmanan atau family-style',
+        'Sistem audio akustik & mikrofon MC',
+        'Diskon rombongan khusus untuk kamar Deluxe & Family',
+        'Akses halaman parkir hingga malam hari',
+      ],
+      inclusionsEn: [
+        'Flexible family-style or buffet catering',
+        'Acoustic sound setup & MC microphone',
+        'Special group discount on Deluxe & Family rooms',
+        'Extended late-evening courtyard access',
+      ],
+      sortOrder: 2,
+      isActive: true,
+    },
+  ];
+
+  for (const pkg of defaultBallroomPackages) {
+    await db
+      .insert(ballroomPackages)
+      .values({ ...pkg, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: ballroomPackages.slug,
+        set: {
+          eventType: pkg.eventType,
+          badgeId: pkg.badgeId,
+          badgeEn: pkg.badgeEn,
+          titleId: pkg.titleId,
+          titleEn: pkg.titleEn,
+          subtitleId: pkg.subtitleId,
+          subtitleEn: pkg.subtitleEn,
+          inclusionsId: pkg.inclusionsId,
+          inclusionsEn: pkg.inclusionsEn,
+          sortOrder: pkg.sortOrder,
+          isActive: pkg.isActive,
+          updatedAt: new Date(),
+        },
+      });
   }
 
   console.log('Hotel Paradise Sidareja seed & cleanup completed.');

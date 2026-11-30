@@ -6,7 +6,7 @@ import { ArrowRight, BedDouble, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Reveal } from '@/components/Reveal';
 import { formatCurrencyIDR } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
-import { buildRoomDetailHref, getRoomMeta } from '@/lib/room-catalog';
+import { buildRoomDetailHref } from '@/lib/room-catalog';
 import { getThemeTokens, type ThemePreset } from '@/lib/themes';
 import { cn } from '@/lib/utils';
 
@@ -196,7 +196,6 @@ export function RoomsCarousel({
         >
           {filtered.map((rt, idx) => {
             const soldOut = rt.availableRooms < 1;
-            const meta = getRoomMeta(rt.slug);
             const detailHref = buildRoomDetailHref(rt.slug, {
               checkIn,
               checkOut,
@@ -219,12 +218,18 @@ export function RoomsCarousel({
                       href={detailHref}
                       className="block aspect-[16/10] w-full overflow-hidden bg-stone-100"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={rt.images?.[0] || meta.gallery[0]}
-                        alt={rt.name}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
+                      {rt.images?.[0] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={rt.images[0]}
+                          alt={rt.name}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-stone-400">
+                          <BedDouble className="h-7 w-7" />
+                        </div>
+                      )}
                     </Link>
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-2">

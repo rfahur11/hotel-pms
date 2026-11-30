@@ -5,6 +5,8 @@ import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { getHotelSettings, updateHotelSettings } from '@/services/settings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     await requireStaffRole(['ADMIN', 'FRONT_DESK'], request);
@@ -26,6 +28,7 @@ export async function PATCH(request: NextRequest) {
     }
     const settings = await updateHotelSettings(body, session.userId);
     revalidatePath('/', 'layout');
+    revalidatePath('/pms', 'layout');
     return NextResponse.json({ settings });
   } catch (err) {
     return handleApiError(err);

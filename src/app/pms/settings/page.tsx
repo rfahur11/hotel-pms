@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { useLanguage } from '@/lib/i18n';
 import { THEME_PRESETS, THEME_PRESET_MAP, type ThemePreset } from '@/lib/themes';
 import { cn } from '@/lib/utils';
+import { broadcastParadiseSync } from '@/lib/broadcast';
 
 const PRESET_SWATCHES: Record<
   ThemePreset,
@@ -157,6 +158,7 @@ export default function PmsSettingsPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
       setSaveMessage(t.pmsSettings.savedMsg);
+      broadcastParadiseSync('settings');
       router.refresh();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save settings.');
@@ -192,7 +194,7 @@ export default function PmsSettingsPage() {
               form="pms-settings-form"
               size="sm"
               disabled={saving || loading}
-              className="gap-1.5 bg-[#133C2D] text-white hover:bg-[#0F3024]"
+              className="gap-1.5 bg-[var(--brand-accent)] text-white hover:opacity-90"
             >
               {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -410,7 +412,7 @@ export default function PmsSettingsPage() {
                         className={cn(
                           'flex flex-col justify-between rounded-xl border p-4 text-left transition',
                           active
-                            ? 'border-[#133C2D] bg-emerald-50/50 ring-2 ring-[#133C2D]/20'
+                            ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)]/5 ring-2 ring-[var(--brand-accent)]/25'
                             : 'border-slate-200 bg-white hover:border-slate-300',
                         )}
                       >

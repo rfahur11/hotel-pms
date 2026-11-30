@@ -41,7 +41,7 @@ function PmsLanguagePill({
             className={cn(
               'rounded-full px-2 py-0.5 uppercase transition-colors',
               active
-                ? 'bg-[#133C2D] text-white'
+                ? 'bg-[var(--brand-accent)] text-white'
                 : 'text-slate-600 hover:text-slate-900',
             )}
           >
@@ -115,7 +115,7 @@ export function PmsNav() {
                   href={item.href}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors ${
                     isActive
-                      ? 'bg-[#133C2D] text-white'
+                      ? 'bg-[var(--brand-accent)] text-white'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
@@ -198,7 +198,7 @@ export function PmsNav() {
                       onClick={() => setMobileOpen(false)}
                       className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                         isActive
-                          ? 'bg-[#133C2D] text-white'
+                          ? 'bg-[var(--brand-accent)] text-white'
                           : 'text-slate-700 hover:bg-slate-100'
                       }`}
                     >

@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
 import { ValidationError } from '@/lib/errors';
@@ -24,6 +25,10 @@ export async function PATCH(
     }
 
     const updated = await updateRoomType(roomTypeId, body, session.userId);
+    revalidatePath('/');
+    revalidatePath('/rooms');
+    revalidatePath(`/rooms/${updated.slug}`);
+    revalidatePath('/pms/rooms');
     return NextResponse.json({ roomType: updated });
   } catch (err) {
     return handleApiError(err);

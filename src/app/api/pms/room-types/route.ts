@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
 import { ValidationError } from '@/lib/errors';
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest) {
       throw new ValidationError('Request body must be valid JSON.');
     }
     const created = await createRoomType(body, session.userId);
+    revalidatePath('/');
+    revalidatePath('/rooms');
+    revalidatePath('/pms/rooms');
     return NextResponse.json({ roomType: created }, { status: 201 });
   } catch (err) {
     return handleApiError(err);

@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/select';
 import { formatCurrencyIDR, getDefaultStayDates } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
-import { buildRoomDetailHref, getRoomMeta } from '@/lib/room-catalog';
+import { buildRoomDetailHref } from '@/lib/room-catalog';
 import { cn } from '@/lib/utils';
 
 type CategoryFilter = 'ALL' | 'STANDARD_DELUXE' | 'SUITES' | 'FAMILY';
@@ -313,10 +313,9 @@ export function RoomsCatalogClient({
         {!loading && !error && visibleRooms.length > 0 && (
           <div className="space-y-5">
             {visibleRooms.map((rt) => {
-              const meta = getRoomMeta(rt.slug);
-              const gallery = rt.images && rt.images.length > 0 ? rt.images : meta.gallery;
-              const sizeSqm = rt.sizeSqm ?? meta.sizeSqm;
-              const bedType = rt.bedType ?? meta.bedType;
+              const gallery = rt.images ?? [];
+              const sizeSqm = rt.sizeSqm ?? 0;
+              const bedType = rt.bedType ?? '-';
               const soldOut = rt.availableRooms < roomsCount;
               const grandTotal = rt.totalAmountCents * roomsCount;
               const detailHref = buildRoomDetailHref(rt.slug, {
@@ -359,9 +358,9 @@ export function RoomsCatalogClient({
                             {rt.name}
                           </h2>
                         </Link>
-                        {meta.badge && (
-                          <Badge className="bg-[#E8F0EC] text-[#133C2D] hover:bg-[#E8F0EC]">
-                            {meta.badge}
+                        {rt.category && (
+                          <Badge className="bg-[#E8F0EC] text-[var(--brand-accent)] hover:bg-[#E8F0EC]">
+                            {rt.category}
                           </Badge>
                         )}
                       </div>

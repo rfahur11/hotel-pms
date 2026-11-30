@@ -18,6 +18,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatCurrencyIDR } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useOnDataInvalidated } from '@/hooks/useServerlessLiveSync';
 
 interface BookingRow {
   id: number;
@@ -99,6 +100,9 @@ export default function PmsDashboardPage() {
       setLoading(false);
     }
   }, []);
+
+  // Automatically refresh live bookings when Smart Delta-Sync or cross-tab broadcast fires
+  useOnDataInvalidated(loadData);
 
   useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {
@@ -254,7 +258,7 @@ export default function PmsDashboardPage() {
                   className={cn(
                     'rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
                     active
-                      ? 'bg-emerald-700 text-white'
+                      ? 'bg-[var(--brand-accent)] text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
                   )}
                 >

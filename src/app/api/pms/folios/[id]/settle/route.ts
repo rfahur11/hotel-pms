@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
 import { ValidationError } from '@/lib/errors';
@@ -24,6 +25,9 @@ export async function POST(
       externalRef: body?.externalRef,
       actorUserId: session.userId,
     });
+    revalidatePath('/pms');
+    revalidatePath('/pms/folios/[bookingId]', 'page');
+    revalidatePath('/booking/[code]', 'page');
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
     return handleApiError(err);

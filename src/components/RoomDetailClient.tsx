@@ -21,7 +21,6 @@ import { DateRangePicker } from '@/components/DateRangePicker';
 import { GuestsRoomsPicker } from '@/components/GuestsRoomsPicker';
 import { PublicHeader } from '@/components/PublicHeader';
 import { QuickBookModal } from '@/components/RoomModals';
-import { RoomReviewsSection } from '@/components/RoomReviewsSection';
 import type { RoomTypeAvailabilityItem } from '@/components/RoomsCarousel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,9 +31,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  RoomReviewsSection,
+  type RoomReviewRow,
+} from '@/components/RoomReviewsSection';
 import { formatCurrencyIDR, getDefaultStayDates } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
-import { buildRoomDetailHref, getRoomMeta } from '@/lib/room-catalog';
+import { buildRoomDetailHref } from '@/lib/room-catalog';
 
 export interface RoomDetailDto {
   id: number;
@@ -53,6 +56,7 @@ export interface RoomDetailDto {
 interface RoomDetailClientProps {
   room: RoomDetailDto;
   otherRooms: RoomDetailDto[];
+  reviews: RoomReviewRow[];
   initialCheckIn?: string;
   initialCheckOut?: string;
   initialAdults: number;
@@ -73,6 +77,7 @@ function getAmenityIcon(label: string) {
 export function RoomDetailClient({
   room,
   otherRooms,
+  reviews,
   initialCheckIn,
   initialCheckOut,
   initialAdults,
@@ -98,11 +103,9 @@ export function RoomDetailClient({
     return () => window.cancelAnimationFrame(raf);
   }, [initialCheckIn, initialCheckOut]);
 
-  const meta = getRoomMeta(room.slug);
-  const gallery =
-    room.images && room.images.length > 0 ? room.images : meta.gallery;
-  const sizeSqm = room.sizeSqm ?? meta.sizeSqm;
-  const bedType = room.bedType ?? meta.bedType;
+  const gallery = room.images ?? [];
+  const sizeSqm = room.sizeSqm ?? 0;
+  const bedType = room.bedType ?? '-';
   const nightsCount =
     checkIn && checkOut
       ? Math.max(1, differenceInCalendarDays(parseISO(checkOut), parseISO(checkIn)))
@@ -197,9 +200,9 @@ export function RoomDetailClient({
                 <h1 className="font-serif text-3xl font-semibold sm:text-4xl">
                   {room.name}
                 </h1>
-                {meta.badge && (
-                  <Badge className="bg-[#E8F0EC] text-[#133C2D]">
-                    {meta.badge}
+                {room.category && (
+                  <Badge className="bg-[#E8F0EC] text-[var(--brand-accent)]">
+                    {room.category}
                   </Badge>
                 )}
               </div>
@@ -217,7 +220,6 @@ export function RoomDetailClient({
                   <Users className="h-3.5 w-3.5 text-primary" />
                   Max {room.maxGuests} Guests
                 </span>
-                <span className="text-muted-foreground">· {meta.viewLabel}</span>
               </div>
 
               <p className="mt-4 text-sm leading-7 text-muted-foreground">
@@ -257,7 +259,7 @@ export function RoomDetailClient({
                   </div>
                   <div>
                     <dt className="font-semibold">Extra Bed</dt>
-                    <dd className="mt-0.5 text-muted-foreground">{meta.extraBed}</dd>
+                    <dd className="mt-0.5 text-muted-foreground">{t.detail.extraBed}</dd>
                   </div>
                   <div className="sm:col-span-2">
                     <dt className="font-semibold">Reschedule & Cancellation</dt>
@@ -348,7 +350,7 @@ export function RoomDetailClient({
         </section>
 
         {/* Guest Reviews */}
-        <RoomReviewsSection roomSlug={room.slug} roomName={room.name} />
+        <RoomReviewsSection roomName={room.name} reviews={reviews} />
 
         {/* Cross-Sell: Explore Other Rooms */}
         {otherRooms.length > 0 && (
@@ -358,7 +360,6 @@ export function RoomDetailClient({
             </h2>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               {otherRooms.slice(0, 3).map((other) => {
-                const otherMeta = getRoomMeta(other.slug);
                 const href = buildRoomDetailHref(other.slug, {
                   checkIn,
                   checkOut,
@@ -373,12 +374,14 @@ export function RoomDetailClient({
                     className="group overflow-hidden rounded-2xl border border-border bg-white shadow-xs transition hover:-translate-y-1 hover:shadow-md"
                   >
                     <div className="aspect-[16/10] overflow-hidden bg-stone-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={other.images?.[0] || otherMeta.gallery[0]}
-                        alt={other.name}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
+                      {other.images?.[0] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={other.images[0]}
+                          alt={other.name}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      )}
                     </div>
                     <div className="p-4">
                       <div className="flex items-center justify-between gap-2">
