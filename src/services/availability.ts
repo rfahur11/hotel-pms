@@ -115,44 +115,56 @@ export async function getAvailableRoomTypes(params: {
   }
 
   const now = new Date();
-  const types = await db
-    .select()
-    .from(roomTypes)
-    .where(and(gte(roomTypes.maxGuests, guests), eq(roomTypes.isActive, true)));
+  const [types, roomCounts, overlapping] = await Promise.all([
+    db
+      .select({
+        id: roomTypes.id,
+        slug: roomTypes.slug,
+        name: roomTypes.name,
+        category: roomTypes.category,
+        description: roomTypes.description,
+        baseRateCents: roomTypes.baseRateCents,
+        sizeSqm: roomTypes.sizeSqm,
+        bedType: roomTypes.bedType,
+        maxGuests: roomTypes.maxGuests,
+        amenities: roomTypes.amenities,
+        images: roomTypes.images,
+      })
+      .from(roomTypes)
+      .where(and(gte(roomTypes.maxGuests, guests), eq(roomTypes.isActive, true))),
+    db
+      .select({
+        roomTypeId: rooms.roomTypeId,
+        total: sql<number>`count(*)::int`,
+        maintenance: sql<number>`count(*) filter (where ${rooms.status} = 'MAINTENANCE')::int`,
+      })
+      .from(rooms)
+      .groupBy(rooms.roomTypeId),
+    db
+      .select({
+        roomTypeId: bookings.roomTypeId,
+        checkInDate: bookings.checkInDate,
+        checkOutDate: bookings.checkOutDate,
+        status: bookings.status,
+        expiresAt: bookings.expiresAt,
+      })
+      .from(bookings)
+      .where(
+        and(
+          lt(bookings.checkInDate, checkOutDate),
+          gt(bookings.checkOutDate, checkInDate),
+          or(
+            eq(bookings.status, 'CONFIRMED'),
+            eq(bookings.status, 'CHECKED_IN'),
+            and(eq(bookings.status, 'PENDING_PAYMENT'), gt(bookings.expiresAt, now))
+          )
+        )
+      ),
+  ]);
 
   if (types.length === 0) return [];
 
-  const roomCounts = await db
-    .select({
-      roomTypeId: rooms.roomTypeId,
-      total: sql<number>`count(*)::int`,
-      maintenance: sql<number>`count(*) filter (where ${rooms.status} = 'MAINTENANCE')::int`,
-    })
-    .from(rooms)
-    .groupBy(rooms.roomTypeId);
-
   const countByType = new Map(roomCounts.map((r) => [r.roomTypeId, r]));
-
-  const overlapping = await db
-    .select({
-      roomTypeId: bookings.roomTypeId,
-      checkInDate: bookings.checkInDate,
-      checkOutDate: bookings.checkOutDate,
-      status: bookings.status,
-      expiresAt: bookings.expiresAt,
-    })
-    .from(bookings)
-    .where(
-      and(
-        lt(bookings.checkInDate, checkOutDate),
-        gt(bookings.checkOutDate, checkInDate),
-        or(
-          eq(bookings.status, 'CONFIRMED'),
-          eq(bookings.status, 'CHECKED_IN'),
-          and(eq(bookings.status, 'PENDING_PAYMENT'), gt(bookings.expiresAt, now))
-        )
-      )
-    );
 
   return types.map((rt) => {
     const counts = countByType.get(rt.id) ?? { total: 0, maintenance: 0 };

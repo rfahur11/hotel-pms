@@ -126,7 +126,11 @@ export const ballroomPackages = pgTable('ballroom_packages', {
   sortOrder: integer('sort_order').notNull().default(0),
   isActive: boolean('is_active').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (table) => [
+    index('ballroom_packages_active_sort_idx').on(table.isActive, table.sortOrder),
+  ]
+);
 
 export const ballroomInquiries = pgTable('ballroom_inquiries', {
   id: serial('id').primaryKey(),
@@ -139,7 +143,11 @@ export const ballroomInquiries = pgTable('ballroom_inquiries', {
   status: ballroomInquiryStatusEnum('status').notNull().default('NEW'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (table) => [
+    index('ballroom_inquiries_status_created_idx').on(table.status, table.createdAt),
+  ]
+);
 
 export const socialHighlights = pgTable('social_highlights', {
   id: serial('id').primaryKey(),
@@ -151,7 +159,11 @@ export const socialHighlights = pgTable('social_highlights', {
   caption: text('caption').notNull().default(''),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (table) => [
+    index('social_highlights_sort_idx').on(table.sortOrder, table.createdAt),
+  ]
+);
 
 export const featuredPackages = pgTable('featured_packages', {
   id: serial('id').primaryKey(),
@@ -170,7 +182,11 @@ export const featuredPackages = pgTable('featured_packages', {
   isActive: boolean('is_active').notNull().default(true),
   sortOrder: integer('sort_order').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (table) => [
+    index('featured_packages_active_sort_idx').on(table.isActive, table.sortOrder),
+  ]
+);
 
 export const roomReviews = pgTable('room_reviews', {
   id: serial('id').primaryKey(),
@@ -188,7 +204,11 @@ export const roomReviews = pgTable('room_reviews', {
   quote: text('quote').notNull(),
   isVerified: boolean('is_verified').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (table) => [
+    index('room_reviews_type_created_idx').on(table.roomTypeId, table.createdAt),
+  ]
+);
 
 export const hotelSettings = pgTable('hotel_settings', {
   id: integer('id').primaryKey().default(1),
@@ -233,7 +253,11 @@ export const roomTypes = pgTable('room_types', {
   images: jsonb('images').$type<string[]>().notNull().default([]),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (table) => [
+    index('room_types_active_idx').on(table.isActive),
+  ]
+);
 
 export const rooms = pgTable(
   'rooms',
@@ -286,6 +310,7 @@ export const bookings = pgTable(
       table.checkOutDate
     ),
     index('bookings_checkin_idx').on(table.checkInDate, table.status),
+    index('bookings_created_idx').on(table.createdAt),
   ]
 );
 

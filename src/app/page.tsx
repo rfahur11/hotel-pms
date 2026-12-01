@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -21,9 +23,16 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { BallroomInquiryModal } from '@/components/BallroomInquiryModal';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { GuestsRoomsPicker } from '@/components/GuestsRoomsPicker';
+
+const BallroomInquiryModal = dynamic(
+  () =>
+    import('@/components/BallroomInquiryModal').then(
+      (m) => m.BallroomInquiryModal
+    ),
+  { ssr: false }
+);
 import { PublicHeader } from '@/components/PublicHeader';
 import { Reveal } from '@/components/Reveal';
 import {
@@ -192,11 +201,13 @@ export default function HomePage() {
         id="book-now"
         className="relative flex min-h-[84vh] flex-col justify-end overflow-hidden bg-stone-900 pt-24"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src="/images/paradise/hero.jpg"
           alt={hotelName}
-          className="animate-ken-burns absolute inset-0 h-full w-full object-cover"
+          fill
+          priority
+          sizes="100vw"
+          className="animate-ken-burns object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0E1E19]/70 via-[#0E1E19]/45 to-[#0E1E19]/85" />
 
@@ -397,12 +408,13 @@ export default function HomePage() {
           id="experiences"
           className={`grid grid-cols-1 items-center gap-10 overflow-hidden rounded-2xl border p-6 lg:grid-cols-12 lg:p-10 ${tokens.surfaceBorder} ${tokens.surfaceBg}`}
         >
-          <div className="aspect-[16/10] overflow-hidden rounded-xl bg-stone-100 lg:col-span-6">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+          <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-stone-100 lg:col-span-6">
+            <Image
               src="/images/paradise/ballroom.jpg"
               alt="Aula Ballroom Hotel Paradise Sidareja"
-              className="h-full w-full object-cover"
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover"
             />
           </div>
 

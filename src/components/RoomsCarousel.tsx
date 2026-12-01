@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, BedDouble, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Reveal } from '@/components/Reveal';
@@ -216,14 +217,15 @@ export function RoomsCarousel({
                   <div>
                     <Link
                       href={detailHref}
-                      className="block aspect-[16/10] w-full overflow-hidden bg-stone-100"
+                      className="relative block aspect-[16/10] w-full overflow-hidden bg-stone-100"
                     >
                       {rt.images?.[0] ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <Image
                           src={rt.images[0]}
                           alt={rt.name}
-                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          fill
+                          sizes="(max-width: 768px) 85vw, 360px"
+                          className="object-cover transition duration-500 group-hover:scale-105"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-stone-400">

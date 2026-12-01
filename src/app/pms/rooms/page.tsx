@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertCircle,
   BedDouble,
@@ -11,16 +12,25 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
-import { BallroomAdminTab } from '@/components/BallroomAdminTab';
-import { FeaturedBundlesTab } from '@/components/FeaturedBundlesTab';
-import {
-  PhysicalRoomsPanel,
-  type PhysicalRoomItem,
-} from '@/components/PhysicalRoomsPanel';
-import {
-  RoomTypeDrawer,
-  type RoomTypeFormState,
-} from '@/components/RoomTypeDrawer';
+import type { PhysicalRoomItem } from '@/components/PhysicalRoomsPanel';
+import type { RoomTypeFormState } from '@/components/RoomTypeDrawer';
+
+const BallroomAdminTab = dynamic(
+  () => import('@/components/BallroomAdminTab').then((m) => m.BallroomAdminTab),
+  { ssr: false }
+);
+const FeaturedBundlesTab = dynamic(
+  () => import('@/components/FeaturedBundlesTab').then((m) => m.FeaturedBundlesTab),
+  { ssr: false }
+);
+const PhysicalRoomsPanel = dynamic(
+  () => import('@/components/PhysicalRoomsPanel').then((m) => m.PhysicalRoomsPanel),
+  { ssr: false }
+);
+const RoomTypeDrawer = dynamic(
+  () => import('@/components/RoomTypeDrawer').then((m) => m.RoomTypeDrawer),
+  { ssr: false }
+);
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';

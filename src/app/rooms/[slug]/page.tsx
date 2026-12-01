@@ -57,7 +57,18 @@ async function RoomDetailLoader({
 
   const [otherRooms, reviews] = await Promise.all([
     db
-      .select()
+      .select({
+        id: roomTypes.id,
+        slug: roomTypes.slug,
+        name: roomTypes.name,
+        description: roomTypes.description,
+        baseRateCents: roomTypes.baseRateCents,
+        sizeSqm: roomTypes.sizeSqm,
+        bedType: roomTypes.bedType,
+        maxGuests: roomTypes.maxGuests,
+        amenities: roomTypes.amenities,
+        images: roomTypes.images,
+      })
       .from(roomTypes)
       .where(and(ne(roomTypes.id, room.id), eq(roomTypes.isActive, true)))
       .orderBy(asc(roomTypes.baseRateCents)),

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
   AlertCircle,
   ChevronLeft,
@@ -268,11 +269,12 @@ export function SocialHighlightsSection(
                     onClick={() => setActiveReel(card)}
                     className="group relative aspect-[9/16] w-[72vw] max-w-[270px] shrink-0 snap-start overflow-hidden rounded-2xl bg-black/40 text-left shadow-2xl ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 sm:w-[260px]"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <Image
                       src={card.coverImage}
                       alt={card.title}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      fill
+                      sizes="(max-width: 640px) 72vw, 260px"
+                      className="object-cover transition duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
 
