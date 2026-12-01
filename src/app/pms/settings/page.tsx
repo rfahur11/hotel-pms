@@ -14,6 +14,7 @@ import {
   Save,
 } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
+import { StaffAccountsSection } from '@/components/StaffAccountsSection';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -481,6 +482,8 @@ export default function PmsSettingsPage() {
             </Card>
           </form>
         )}
+
+        <StaffAccountsSection />
       </main>
     </div>
   );

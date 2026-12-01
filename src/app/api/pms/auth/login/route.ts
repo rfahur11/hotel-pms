@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
@@ -9,10 +9,23 @@ import {
   verifyPassword,
 } from '@/lib/auth';
 
-const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1),
-});
+export const dynamic = 'force-dynamic';
+
+const loginSchema = z
+  .object({
+    username: z.string().trim().min(1).max(120).optional(),
+    identifier: z.string().trim().min(1).max(120).optional(),
+    email: z.string().trim().min(1).max(120).optional(),
+    password: z.string().min(1),
+  })
+  .refine(
+    (data) => Boolean(data.username || data.identifier || data.email),
+    'Username or email is required.'
+  );
+
+export function normalizeLoginIdentifier(raw: string): string {
+  return raw.trim().toLowerCase();
+}
 
 export async function POST(request: Request) {
   try {
@@ -20,26 +33,38 @@ export async function POST(request: Request) {
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'VALIDATION_ERROR', message: 'Valid email and password are required.' },
+        {
+          error: 'VALIDATION_ERROR',
+          message: 'Username and password are required.',
+        },
         { status: 400 }
       );
     }
 
+    const rawIdentifier =
+      parsed.data.username ?? parsed.data.identifier ?? parsed.data.email ?? '';
+    const identifier = normalizeLoginIdentifier(rawIdentifier);
+
     const [user] = await db
       .select()
       .from(users)
-      .where(eq(users.email, parsed.data.email.toLowerCase()));
+      .where(or(eq(users.username, identifier), eq(users.email, identifier)));
 
-    if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
+    if (
+      !user ||
+      !user.isActive ||
+      !verifyPassword(parsed.data.password, user.passwordHash)
+    ) {
       return NextResponse.json(
-        { error: 'UNAUTHORIZED', message: 'Invalid email or password.' },
+        { error: 'UNAUTHORIZED', message: 'Invalid username or password.' },
         { status: 401 }
       );
     }
 
     const token = signSessionToken({
       userId: user.id,
-      email: user.email,
+      username: user.username,
+      email: user.email ?? '',
       name: user.name,
       role: user.role,
     });
@@ -47,6 +72,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       user: {
         id: user.id,
+        username: user.username,
         email: user.email,
         name: user.name,
         role: user.role,

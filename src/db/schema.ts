@@ -210,10 +210,12 @@ export const hotelSettings = pgTable('hotel_settings', {
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
-  email: text('email').notNull().unique(),
+  username: text('username').notNull().unique(),
+  email: text('email').unique(),
   name: text('name').notNull(),
   passwordHash: text('password_hash').notNull(),
   role: staffRoleEnum('role').notNull().default('FRONT_DESK'),
+  isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

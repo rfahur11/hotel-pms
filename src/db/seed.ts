@@ -1,12 +1,6 @@
-import crypto from 'node:crypto';
 import { db, pool } from './index';
 import { hotelSettings, roomTypes, rooms, users } from './schema';
-
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
-}
+import { hashPassword } from '../lib/auth';
 
 async function seed() {
   console.log('Seeding hotel-pms database...');
@@ -36,26 +30,32 @@ async function seed() {
 
   const staffSeeds = [
     {
+      username: 'admin',
       email: 'admin@hotel.local',
       name: 'Hotel Admin',
       passwordHash: hashPassword('Admin123!'),
       role: 'ADMIN' as const,
+      isActive: true,
     },
     {
+      username: 'frontdesk',
       email: 'frontdesk@hotel.local',
       name: 'Front Desk Staff',
       passwordHash: hashPassword('FrontDesk123!'),
       role: 'FRONT_DESK' as const,
+      isActive: true,
     },
     {
+      username: 'housekeeping',
       email: 'housekeeping@hotel.local',
       name: 'Housekeeping Lead',
       passwordHash: hashPassword('Housekeeping123!'),
       role: 'HOUSEKEEPING' as const,
+      isActive: true,
     },
   ];
 
-  await db.insert(users).values(staffSeeds).onConflictDoNothing({ target: users.email });
+  await db.insert(users).values(staffSeeds).onConflictDoNothing({ target: users.username });
 
   const roomTypeSeeds = [
     {

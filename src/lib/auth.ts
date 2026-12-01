@@ -10,6 +10,7 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 export interface SessionPayload {
   userId: number;
+  username?: string;
   email: string;
   name: string;
   role: StaffRole;
@@ -22,6 +23,12 @@ function getAuthSecret(): string {
     throw new Error('FATAL: AUTH_SECRET must be set (min 16 chars).');
   }
   return secret;
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {

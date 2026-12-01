@@ -21,10 +21,11 @@ Target: Deploy `hotel-pms` (`rfahur11/hotel-pms`, branch `main`) to **Netlify** 
   - Ran `npx drizzle-kit push --force` and `npm run db:seed:paradise` against Neon `neondb`.
   - Wired Neon Auth (`/api/auth/[...path]`), Object Storage (`uploads` bucket fallback), and `/api/neon/health`.
 
-- [ ] Sub-Step 4: Deploy to Netlify & Bind `hotel-paradise.weboz.*` Subdomain
-  - Link GitHub repo `rfahur11/hotel-pms` (`main`) or deploy via `netlify-cli` (`netlify deploy --prod`).
-  - Configure production env vars in Netlify (`DATABASE_URL`, `AUTH_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_URL`).
-  - Add custom domain `hotel-paradise.weboz.my.id` in Netlify and point DNS `CNAME` record (`hotel-paradise` -> `<site>.netlify.app`) + SSL provisioning.
+- [x] Sub-Step 4: Deploy to Netlify & Bind `hotel-paradise.weboz.*` Subdomain
+  - Created & linked Netlify site `hotel-paradise-weboz` (`fee6bd28-d4b1-44ae-ad65-65c2c7020250`) to `github.com/rfahur11/hotel-pms` (`main`).
+  - Configured production env vars in Netlify (`DATABASE_URL`, `AUTH_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_URL`, Neon Auth/Realtime/S3 keys).
+  - Enabled `@netlify/plugin-nextjs` in `netlify.toml` and deployed via Netlify Linux CI (`75c17c0`).
+  - Bound custom domain `hotel-paradise.weboz.my.id` in Netlify Managed DNS (`weboz.my.id`) with automatic SSL.
 
-- [ ] Sub-Step 5: Post-Deploy Production Verification
-  - Verify live HTTPS URL, `/api/sync/pulse` (`200 OK`, `no-store`), `/rooms`, `/ballroom`, `/pms/login`, image upload via Blobs, and live booking delta-sync.
+- [x] Sub-Step 5: Post-Deploy Production Verification
+  - Verified live HTTPS endpoints on `https://hotel-paradise.weboz.my.id`: `/`, `/rooms`, `/ballroom`, `/pms/login`, `/api/sync/pulse`, `/api/auth/get-session`, `/api/neon/health` all returning `200 OK`.
