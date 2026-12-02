@@ -69,7 +69,12 @@ export async function POST(request: Request) {
       role: user.role,
     });
 
+    const redirectTo =
+      user.role === 'HOUSEKEEPING' ? '/pms/room-board' : '/pms';
+
     const response = NextResponse.json({
+      ok: true,
+      redirectTo,
       user: {
         id: user.id,
         username: user.username,
@@ -86,7 +91,7 @@ export async function POST(request: Request) {
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: isHttps,
+      secure: process.env.NODE_ENV === 'production' && isHttps,
       path: '/',
       maxAge: 12 * 60 * 60,
     });

@@ -719,17 +719,44 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
+export const LOCALE_COOKIE_NAME = 'NEXT_LOCALE';
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>('id');
+function readCookieLocale(): Locale | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=(id|en)(?:;|$)/);
+  return match ? (match[1] as Locale) : null;
+}
+
+function persistLocaleSync(next: Locale) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    // Ignore storage errors
+  }
+  if (typeof document !== 'undefined') {
+    document.cookie = `${LOCALE_COOKIE_NAME}=${next}; path=/; max-age=31536000; SameSite=Lax`;
+    document.documentElement.lang = next;
+  }
+}
+
+export function LanguageProvider({
+  children,
+  initialLocale = 'id',
+}: {
+  children: React.ReactNode;
+  initialLocale?: Locale;
+}) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
       try {
+        const cookieVal = readCookieLocale();
         const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved === 'id' || saved === 'en') {
-          setLocaleState(saved);
-        }
+        const resolved: Locale =
+          cookieVal ?? (saved === 'en' ? 'en' : 'id');
+        setLocaleState(resolved);
+        persistLocaleSync(resolved);
       } catch {
         // Ignore storage errors
       }
@@ -739,11 +766,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
+    persistLocaleSync(next);
   }, []);
 
   const value = useMemo<LanguageContextValue>(

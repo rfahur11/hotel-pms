@@ -2,17 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   Building2,
   CheckCircle2,
   Clock,
+  ImagePlus,
   Loader2,
   Palette,
   RefreshCw,
   RotateCcw,
   Save,
+  Upload,
 } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
 
@@ -65,7 +68,7 @@ const PRESET_SWATCHES: Record<
 
 export default function PmsSettingsPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -84,6 +87,19 @@ export default function PmsSettingsPage() {
   const [checkOutTime, setCheckOutTime] = useState('12:00');
   const [googlePlaceId, setGooglePlaceId] = useState('');
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
+  const [heroImageUrl, setHeroImageUrl] = useState('/images/paradise/hero.jpg');
+  const [heroBadgeId, setHeroBadgeId] = useState('SIDAREJA · CILACAP · JAWA TENGAH');
+  const [heroBadgeEn, setHeroBadgeEn] = useState('SIDAREJA · CILACAP · CENTRAL JAVA');
+  const [heroTitleId, setHeroTitleId] = useState(
+    'Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja'
+  );
+  const [heroTitleEn, setHeroTitleEn] = useState(
+    'Comfort Stay & Event Ballroom in the Heart of Sidareja'
+  );
+  const [heroSubtitleId, setHeroSubtitleId] = useState('');
+  const [heroSubtitleEn, setHeroSubtitleEn] = useState('');
+  const [uploadingHero, setUploadingHero] = useState(false);
+  const [heroUploadError, setHeroUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +125,17 @@ export default function PmsSettingsPage() {
         setCheckOutTime(s.checkOutTime ?? '12:00');
         setGooglePlaceId(s.googlePlaceId ?? '');
         setGoogleReviewUrl(s.googleReviewUrl ?? '');
+        setHeroImageUrl(s.heroImageUrl ?? '/images/paradise/hero.jpg');
+        setHeroBadgeId(s.heroBadgeId ?? 'SIDAREJA · CILACAP · JAWA TENGAH');
+        setHeroBadgeEn(s.heroBadgeEn ?? 'SIDAREJA · CILACAP · CENTRAL JAVA');
+        setHeroTitleId(
+          s.heroTitleId ?? 'Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja'
+        );
+        setHeroTitleEn(
+          s.heroTitleEn ?? 'Comfort Stay & Event Ballroom in the Heart of Sidareja'
+        );
+        setHeroSubtitleId(s.heroSubtitleId ?? '');
+        setHeroSubtitleEn(s.heroSubtitleEn ?? '');
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load settings.');
@@ -144,10 +171,53 @@ export default function PmsSettingsPage() {
       );
       setCheckInTime(s.checkInTime ?? '14:00');
       setCheckOutTime(s.checkOutTime ?? '12:00');
+      setGooglePlaceId(s.googlePlaceId ?? '');
+      setGoogleReviewUrl(s.googleReviewUrl ?? '');
+      setHeroImageUrl(s.heroImageUrl ?? '/images/paradise/hero.jpg');
+      setHeroBadgeId(s.heroBadgeId ?? 'SIDAREJA · CILACAP · JAWA TENGAH');
+      setHeroBadgeEn(s.heroBadgeEn ?? 'SIDAREJA · CILACAP · CENTRAL JAVA');
+      setHeroTitleId(
+        s.heroTitleId ?? 'Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja'
+      );
+      setHeroTitleEn(
+        s.heroTitleEn ?? 'Comfort Stay & Event Ballroom in the Heart of Sidareja'
+      );
+      setHeroSubtitleId(s.heroSubtitleId ?? '');
+      setHeroSubtitleEn(s.heroSubtitleEn ?? '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load settings.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleHeroUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingHero(true);
+    setHeroUploadError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/pms/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.message ?? `HTTP ${res.status}`);
+      }
+      if (!json?.url) {
+        throw new Error('Upload succeeded without returning image URL.');
+      }
+      setHeroImageUrl(json.url);
+    } catch (err) {
+      setHeroUploadError(
+        err instanceof Error ? err.message : 'Gagal mengunggah foto hero.'
+      );
+    } finally {
+      setUploadingHero(false);
+      e.target.value = '';
     }
   }
 
@@ -175,6 +245,13 @@ export default function PmsSettingsPage() {
           checkOutTime,
           googlePlaceId,
           googleReviewUrl,
+          heroImageUrl,
+          heroBadgeId,
+          heroBadgeEn,
+          heroTitleId,
+          heroTitleEn,
+          heroSubtitleId,
+          heroSubtitleEn,
         }),
       });
       const json = await res.json();
@@ -518,6 +595,192 @@ export default function PmsSettingsPage() {
                         <RotateCcw className="h-3.5 w-3.5" />
                         {t.pmsSettings.resetPreset}
                       </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-stone-200 bg-white shadow-sm">
+              <CardHeader className="border-b border-stone-100 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                      <ImagePlus className="h-4.5 w-4.5" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-semibold text-stone-900">
+                        Tampilan Hero Beranda / Homepage Hero Section
+                      </CardTitle>
+                      <p className="text-xs text-stone-500">
+                        Atur foto utama, badge lokasi, judul, dan subjudul dwibahasa (ID &amp; EN) pada halaman depan.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={saving}
+                    size="sm"
+                    className="gap-1.5 bg-emerald-800 text-white hover:bg-emerald-900"
+                  >
+                    {saving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    {locale === 'id' ? 'Simpan Hero' : 'Save Hero'}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6 pt-5">
+                <div className="grid gap-5 md:grid-cols-[320px_1fr]">
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium text-stone-700">
+                      Foto Latar Hero (WebP / JPG / PNG)
+                    </Label>
+                    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border border-stone-200 bg-stone-100">
+                      <Image
+                        src={heroImageUrl || '/images/paradise/hero.jpg'}
+                        alt="Hero preview"
+                        fill
+                        sizes="(max-width: 768px) 100vw, 320px"
+                        className="object-cover"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-image-url" className="text-xs font-medium text-stone-700">
+                        URL / Path Foto Hero
+                      </Label>
+                      <Input
+                        id="set-hero-image-url"
+                        value={heroImageUrl}
+                        onChange={(e) => setHeroImageUrl(e.target.value)}
+                        placeholder="/images/paradise/hero.jpg"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50">
+                        {uploadingHero ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        <span>
+                          {uploadingHero
+                            ? 'Mengunggah...'
+                            : 'Unggah Foto Baru (WebP)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleHeroUpload}
+                          disabled={uploadingHero}
+                          className="sr-only"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setHeroImageUrl('/images/paradise/hero.jpg')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-600 transition hover:bg-stone-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reset Default
+                      </button>
+                    </div>
+
+                    {heroUploadError && (
+                      <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{heroUploadError}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+                      Bahasa Indonesia (ID)
+                    </p>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-badge-id" className="text-xs font-medium text-stone-700">
+                        Badge Lokasi (ID)
+                      </Label>
+                      <Input
+                        id="set-hero-badge-id"
+                        value={heroBadgeId}
+                        onChange={(e) => setHeroBadgeId(e.target.value)}
+                        placeholder="SIDAREJA · CILACAP · JAWA TENGAH"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-title-id" className="text-xs font-medium text-stone-700">
+                        Judul Utama / Headline (ID)
+                      </Label>
+                      <Input
+                        id="set-hero-title-id"
+                        value={heroTitleId}
+                        onChange={(e) => setHeroTitleId(e.target.value)}
+                        placeholder="Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-subtitle-id" className="text-xs font-medium text-stone-700">
+                        Subjudul / Subtitle (ID)
+                      </Label>
+                      <textarea
+                        id="set-hero-subtitle-id"
+                        rows={3}
+                        value={heroSubtitleId}
+                        onChange={(e) => setHeroSubtitleId(e.target.value)}
+                        placeholder="Penginapan modern yang nyaman dan tenang untuk perjalanan bisnis, keluarga, serta penyelenggaraan acara spesial di Kabupaten Cilacap."
+                        className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-stone-600">
+                      English (EN)
+                    </p>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-badge-en" className="text-xs font-medium text-stone-700">
+                        Location Badge (EN)
+                      </Label>
+                      <Input
+                        id="set-hero-badge-en"
+                        value={heroBadgeEn}
+                        onChange={(e) => setHeroBadgeEn(e.target.value)}
+                        placeholder="SIDAREJA · CILACAP · CENTRAL JAVA"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-title-en" className="text-xs font-medium text-stone-700">
+                        Headline (EN)
+                      </Label>
+                      <Input
+                        id="set-hero-title-en"
+                        value={heroTitleEn}
+                        onChange={(e) => setHeroTitleEn(e.target.value)}
+                        placeholder="Comfort Stay & Event Ballroom in the Heart of Sidareja"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-hero-subtitle-en" className="text-xs font-medium text-stone-700">
+                        Subtitle (EN)
+                      </Label>
+                      <textarea
+                        id="set-hero-subtitle-en"
+                        rows={3}
+                        value={heroSubtitleEn}
+                        onChange={(e) => setHeroSubtitleEn(e.target.value)}
+                        placeholder="A serene modern retreat for business stays, family getaways, and memorable celebrations in Cilacap Regency."
+                        className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                      />
                     </div>
                   </div>
                 </div>

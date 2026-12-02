@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { enUS, id as idLocale } from 'date-fns/locale';
 import { Calendar as CalendarIcon, RotateCcw } from 'lucide-react';
 import type { DateRange, Modifiers } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { useLanguage } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 interface DateRangePickerProps {
@@ -34,6 +36,10 @@ export function DateRangePicker({
   onChange,
   className,
 }: DateRangePickerProps) {
+  const { locale } = useLanguage();
+  const isId = locale === 'id';
+  const dfLocale = isId ? idLocale : enUS;
+
   const [open, setOpen] = useState(false);
   const [today, setToday] = useState<Date | undefined>(undefined);
   const [isDesktop, setIsDesktop] = useState(true);
@@ -169,7 +175,7 @@ export function DateRangePicker({
             ref={triggerRef}
             type="button"
             variant="outline"
-            aria-label="Select check-in and check-out dates"
+            aria-label={isId ? 'Pilih tanggal check-in dan check-out' : 'Select check-in and check-out dates'}
             className={cn(
               'h-11 w-full min-w-0 max-w-full justify-between overflow-hidden rounded-lg border-input bg-background px-3 text-left font-normal text-foreground hover:bg-secondary/60',
               className
@@ -181,27 +187,28 @@ export function DateRangePicker({
                 committedTo ? (
                   <>
                     <span className="truncate">
-                      {format(committedFrom, 'EEE, dd MMM')}
+                      {format(committedFrom, 'EEE, dd MMM', { locale: dfLocale })}
                     </span>
                     <span className="text-muted-foreground">→</span>
                     <span className="truncate">
-                      {format(committedTo, 'EEE, dd MMM')}
+                      {format(committedTo, 'EEE, dd MMM', { locale: dfLocale })}
                     </span>
                   </>
                 ) : (
                   <span className="truncate">
-                    {format(committedFrom, 'EEE, dd MMM')} → Check-out
+                    {format(committedFrom, 'EEE, dd MMM', { locale: dfLocale })} → Check-out
                   </span>
                 )
               ) : (
                 <span className="font-sans text-muted-foreground">
-                  Select stay dates
+                  {isId ? 'Pilih tanggal menginap' : 'Select stay dates'}
                 </span>
               )}
             </span>
             {displayNights > 0 && (
               <span className="ml-2 shrink-0 rounded-full bg-accent px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent-foreground">
-                {displayNights} {displayNights === 1 ? 'night' : 'nights'}
+                {displayNights}{' '}
+                {isId ? 'malam' : displayNights === 1 ? 'night' : 'nights'}
               </span>
             )}
           </Button>
@@ -222,7 +229,7 @@ export function DateRangePicker({
         {/* Top Header + Two-Column Check-In / Check-Out Summary Strip */}
         <div className="mb-4 space-y-3 border-b border-border pb-4">
           <p className="text-sm font-semibold tracking-tight text-foreground">
-            Select Stay Dates
+            {isId ? 'Pilih Tanggal Menginap' : 'Select Stay Dates'}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <button
@@ -240,10 +247,10 @@ export function DateRangePicker({
               </p>
               <p className="mt-0.5 font-mono text-xs font-medium text-foreground sm:text-sm">
                 {draftRange?.from ? (
-                  format(draftRange.from, 'EEE, dd MMM yyyy')
+                  format(draftRange.from, 'EEE, dd MMM yyyy', { locale: dfLocale })
                 ) : (
                   <span className="font-sans font-normal text-muted-foreground">
-                    Select check-in date
+                    {isId ? 'Pilih tanggal check-in' : 'Select check-in date'}
                   </span>
                 )}
               </p>
@@ -263,10 +270,10 @@ export function DateRangePicker({
               </p>
               <p className="mt-0.5 font-mono text-xs font-medium text-foreground sm:text-sm">
                 {draftRange?.to ? (
-                  format(draftRange.to, 'EEE, dd MMM yyyy')
+                  format(draftRange.to, 'EEE, dd MMM yyyy', { locale: dfLocale })
                 ) : (
                   <span className="font-sans font-normal text-muted-foreground">
-                    Select check-out date
+                    {isId ? 'Pilih tanggal check-out' : 'Select check-out date'}
                   </span>
                 )}
               </p>
@@ -319,10 +326,16 @@ export function DateRangePicker({
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
           <p className="font-mono text-xs text-muted-foreground">
             {draftNights > 0
-              ? `${draftNights} ${draftNights === 1 ? 'night' : 'nights'} selected`
+              ? isId
+                ? `${draftNights} malam dipilih`
+                : `${draftNights} ${draftNights === 1 ? 'night' : 'nights'} selected`
               : draftRange?.from
-                ? 'Select check-out date'
-                : 'Select check-in date'}
+                ? isId
+                  ? 'Pilih tanggal check-out'
+                  : 'Select check-out date'
+                : isId
+                  ? 'Pilih tanggal check-in'
+                  : 'Select check-in date'}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -333,7 +346,7 @@ export function DateRangePicker({
               className="gap-1 text-xs"
             >
               <RotateCcw className="h-3 w-3" />
-              Clear
+              {isId ? 'Reset' : 'Clear'}
             </Button>
             <Button
               type="button"
@@ -342,7 +355,7 @@ export function DateRangePicker({
               onClick={handleApply}
               className="bg-[#133C2D] text-xs text-white hover:bg-[#0F2D25]"
             >
-              Apply
+              {isId ? 'Terapkan' : 'Apply'}
             </Button>
           </div>
         </div>

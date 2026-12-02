@@ -203,7 +203,7 @@ export default function HomePage() {
         className="relative flex min-h-[84vh] flex-col justify-end overflow-hidden bg-stone-900 pt-24"
       >
         <Image
-          src="/images/paradise/hero.jpg"
+          src={settings?.heroImageUrl || '/images/paradise/hero.jpg'}
           alt={hotelName}
           fill
           priority
@@ -216,13 +216,19 @@ export default function HomePage() {
           <div className="mx-auto max-w-3xl text-center text-white">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] backdrop-blur-sm">
               <MapPin className="h-3.5 w-3.5" />
-              {t.hero.locationTag}
+              {locale === 'id'
+                ? settings?.heroBadgeId || t.hero.locationTag
+                : settings?.heroBadgeEn || t.hero.locationTag}
             </p>
             <h1 className="mt-5 font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-              {settings?.tagline ?? t.hero.tagline}
+              {locale === 'id'
+                ? settings?.heroTitleId || t.hero.tagline
+                : settings?.heroTitleEn || settings?.tagline || t.hero.tagline}
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-white/85">
-              {t.hero.subtitle}
+              {locale === 'id'
+                ? settings?.heroSubtitleId || t.hero.subtitle
+                : settings?.heroSubtitleEn || t.hero.subtitle}
             </p>
           </div>
 

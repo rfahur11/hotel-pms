@@ -231,6 +231,28 @@ export const hotelSettings = pgTable('hotel_settings', {
   email: text('email').notNull().default(''),
   logoUrl: text('logo_url'),
   heroImageUrl: text('hero_image_url'),
+  heroBadgeId: text('hero_badge_id')
+    .notNull()
+    .default('SIDAREJA · CILACAP · JAWA TENGAH'),
+  heroBadgeEn: text('hero_badge_en')
+    .notNull()
+    .default('SIDAREJA · CILACAP · CENTRAL JAVA'),
+  heroTitleId: text('hero_title_id')
+    .notNull()
+    .default('Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja'),
+  heroTitleEn: text('hero_title_en')
+    .notNull()
+    .default('Comfort Stay & Event Ballroom in the Heart of Sidareja'),
+  heroSubtitleId: text('hero_subtitle_id')
+    .notNull()
+    .default(
+      'Penginapan asri selangkah dari Alun-Alun Sidareja—dilengkapi parkir halaman langsung, kamar ber-AC nyaman, dan aula ballroom elegan.'
+    ),
+  heroSubtitleEn: text('hero_subtitle_en')
+    .notNull()
+    .default(
+      'A serene stay steps from Alun-Alun Sidareja—featuring direct courtyard parking, cool AC rooms, and an elegant event ballroom.'
+    ),
   themePreset: themePresetEnum('theme_preset').notNull().default('classic-stone'),
   accentColor: text('accent_color').notNull().default('#1c1917'),
   arrivalCutoffHour: integer('arrival_cutoff_hour').notNull().default(18),

@@ -8,6 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { useLanguage } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export interface GuestsRoomsValue {
@@ -108,11 +109,15 @@ export function GuestsRoomsPicker({
   onChange,
   className,
 }: GuestsRoomsPickerProps) {
+  const { locale } = useLanguage();
+  const isId = locale === 'id';
   const [open, setOpen] = useState(false);
 
-  const summary = `${adults} ${adults === 1 ? 'Adult' : 'Adults'}, ${childrenCount} ${
-    childrenCount === 1 ? 'Child' : 'Children'
-  }, ${rooms} ${rooms === 1 ? 'Room' : 'Rooms'}`;
+  const summary = isId
+    ? `${adults} Dewasa, ${childrenCount} Anak, ${rooms} Kamar`
+    : `${adults} ${adults === 1 ? 'Adult' : 'Adults'}, ${childrenCount} ${
+        childrenCount === 1 ? 'Child' : 'Children'
+      }, ${rooms} ${rooms === 1 ? 'Room' : 'Rooms'}`;
 
   function updateAdults(delta: number) {
     const nextAdults = Math.min(20, Math.max(1, adults + delta));
@@ -156,8 +161,8 @@ export function GuestsRoomsPicker({
         <div className="divide-y divide-border">
           <StepperRow
             icon={<User className="h-4 w-4" />}
-            label="Adults"
-            sublabel="Ages 13 or above"
+            label={isId ? 'Dewasa' : 'Adults'}
+            sublabel={isId ? 'Usia 13 tahun ke atas' : 'Ages 13 or above'}
             value={adults}
             min={1}
             max={20}
@@ -166,8 +171,8 @@ export function GuestsRoomsPicker({
           />
           <StepperRow
             icon={<Baby className="h-4 w-4" />}
-            label="Children"
-            sublabel="Ages 0–12"
+            label={isId ? 'Anak' : 'Children'}
+            sublabel={isId ? 'Usia 0–12 tahun' : 'Ages 0–12'}
             value={childrenCount}
             min={0}
             max={10}
@@ -176,7 +181,7 @@ export function GuestsRoomsPicker({
           />
           <StepperRow
             icon={<BedDouble className="h-4 w-4" />}
-            label="Rooms"
+            label={isId ? 'Kamar' : 'Rooms'}
             value={rooms}
             min={1}
             max={10}
@@ -192,7 +197,7 @@ export function GuestsRoomsPicker({
             onClick={() => setOpen(false)}
             className="bg-[#133C2D] px-4 text-xs text-white hover:bg-[#0F2D25]"
           >
-            Done
+            {isId ? 'Selesai' : 'Done'}
           </Button>
         </div>
         </PopoverContent>

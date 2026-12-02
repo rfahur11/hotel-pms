@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import {
   Cormorant_Garamond,
   Geist_Mono,
   Plus_Jakarta_Sans,
 } from 'next/font/google';
 import './globals.css';
-import { LanguageProvider } from '@/lib/i18n';
+import { LanguageProvider, type Locale } from '@/lib/i18n';
 import { LiveSyncWatcher } from '@/components/LiveSyncWatcher';
 import { getHotelSettings } from '@/services/settings';
 import type { ThemePreset } from '@/lib/themes';
@@ -40,6 +41,10 @@ const PRESET_CSS_VARS: Record<ThemePreset, { bg: string; surface: string }> = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
+  const cookieStore = await cookies();
+  const initialLocale: Locale =
+    cookieStore.get('NEXT_LOCALE')?.value === 'en' ? 'en' : 'id';
+
   let accentHex = '#133C2D';
   let preset: ThemePreset = 'tropical-resort';
 
@@ -61,12 +66,12 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
 
   return (
     <html
-      lang="id"
+      lang={initialLocale}
       style={brandVars}
       className={`${plusJakarta.variable} ${cormorant.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-[var(--brand-bg)]">
-        <LanguageProvider>
+        <LanguageProvider initialLocale={initialLocale}>
           <LiveSyncWatcher />
           {children}
         </LanguageProvider>

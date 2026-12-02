@@ -35,6 +35,15 @@ async function seedParadise() {
       themePreset: 'tropical-resort',
       accentColor: '#133C2D',
       arrivalCutoffHour: 18,
+      heroImageUrl: '/images/paradise/hero.jpg',
+      heroBadgeId: 'SIDAREJA · CILACAP · JAWA TENGAH',
+      heroBadgeEn: 'SIDAREJA · CILACAP · CENTRAL JAVA',
+      heroTitleId: 'Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja',
+      heroTitleEn: 'Comfort Stay & Event Ballroom in the Heart of Sidareja',
+      heroSubtitleId:
+        'Penginapan modern yang nyaman dan tenang untuk perjalanan bisnis, keluarga, serta penyelenggaraan acara spesial di Kabupaten Cilacap.',
+      heroSubtitleEn:
+        'A serene modern retreat for business stays, family getaways, and memorable celebrations in Cilacap Regency.',
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -49,6 +58,15 @@ async function seedParadise() {
         themePreset: 'tropical-resort',
         accentColor: '#133C2D',
         arrivalCutoffHour: 18,
+        heroImageUrl: '/images/paradise/hero.jpg',
+        heroBadgeId: 'SIDAREJA · CILACAP · JAWA TENGAH',
+        heroBadgeEn: 'SIDAREJA · CILACAP · CENTRAL JAVA',
+        heroTitleId: 'Kenyamanan Menginap & Ballroom Elegan di Jantung Sidareja',
+        heroTitleEn: 'Comfort Stay & Event Ballroom in the Heart of Sidareja',
+        heroSubtitleId:
+          'Penginapan modern yang nyaman dan tenang untuk perjalanan bisnis, keluarga, serta penyelenggaraan acara spesial di Kabupaten Cilacap.',
+        heroSubtitleEn:
+          'A serene modern retreat for business stays, family getaways, and memorable celebrations in Cilacap Regency.',
         updatedAt: new Date(),
       },
     });

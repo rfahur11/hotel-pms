@@ -13,8 +13,14 @@ export const updateHotelSettingsSchema = z.object({
   address: z.string().trim().max(240).default(''),
   phone: z.string().trim().max(40).default(''),
   email: z.string().trim().email().or(z.literal('')).default(''),
-  logoUrl: z.string().trim().url().nullable().optional(),
-  heroImageUrl: z.string().trim().url().nullable().optional(),
+  logoUrl: z.string().trim().max(500).nullable().optional(),
+  heroImageUrl: z.string().trim().max(500).nullable().optional(),
+  heroBadgeId: z.string().trim().max(160).optional(),
+  heroBadgeEn: z.string().trim().max(160).optional(),
+  heroTitleId: z.string().trim().max(240).optional(),
+  heroTitleEn: z.string().trim().max(240).optional(),
+  heroSubtitleId: z.string().trim().max(500).optional(),
+  heroSubtitleEn: z.string().trim().max(500).optional(),
   themePreset: z.enum(THEME_PRESETS),
   accentColor: z
     .string()
@@ -53,6 +59,12 @@ export interface HotelSettingsDto {
   email: string;
   logoUrl: string | null;
   heroImageUrl: string | null;
+  heroBadgeId: string;
+  heroBadgeEn: string;
+  heroTitleId: string;
+  heroTitleEn: string;
+  heroSubtitleId: string;
+  heroSubtitleEn: string;
   themePreset: ThemePreset;
   accentColor: string;
   arrivalCutoffHour: number;
@@ -82,6 +94,12 @@ export async function getHotelSettings(): Promise<HotelSettingsDto> {
     email: row.email,
     logoUrl: row.logoUrl,
     heroImageUrl: row.heroImageUrl,
+    heroBadgeId: row.heroBadgeId,
+    heroBadgeEn: row.heroBadgeEn,
+    heroTitleId: row.heroTitleId,
+    heroTitleEn: row.heroTitleEn,
+    heroSubtitleId: row.heroSubtitleId,
+    heroSubtitleEn: row.heroSubtitleEn,
     themePreset: row.themePreset,
     accentColor: row.accentColor,
     arrivalCutoffHour: row.arrivalCutoffHour,
@@ -119,7 +137,27 @@ export async function updateHotelSettings(
         phone: input.phone,
         email: input.email,
         logoUrl: input.logoUrl ?? null,
-        heroImageUrl: input.heroImageUrl ?? null,
+        ...(input.heroImageUrl !== undefined
+          ? { heroImageUrl: input.heroImageUrl }
+          : {}),
+        ...(input.heroBadgeId !== undefined
+          ? { heroBadgeId: input.heroBadgeId }
+          : {}),
+        ...(input.heroBadgeEn !== undefined
+          ? { heroBadgeEn: input.heroBadgeEn }
+          : {}),
+        ...(input.heroTitleId !== undefined
+          ? { heroTitleId: input.heroTitleId }
+          : {}),
+        ...(input.heroTitleEn !== undefined
+          ? { heroTitleEn: input.heroTitleEn }
+          : {}),
+        ...(input.heroSubtitleId !== undefined
+          ? { heroSubtitleId: input.heroSubtitleId }
+          : {}),
+        ...(input.heroSubtitleEn !== undefined
+          ? { heroSubtitleEn: input.heroSubtitleEn }
+          : {}),
         themePreset: input.themePreset,
         accentColor: input.accentColor,
         arrivalCutoffHour: resolvedCutoffHour,
@@ -143,7 +181,27 @@ export async function updateHotelSettings(
           phone: input.phone,
           email: input.email,
           logoUrl: input.logoUrl ?? null,
-          heroImageUrl: input.heroImageUrl ?? null,
+          ...(input.heroImageUrl !== undefined
+            ? { heroImageUrl: input.heroImageUrl }
+            : {}),
+          ...(input.heroBadgeId !== undefined
+            ? { heroBadgeId: input.heroBadgeId }
+            : {}),
+          ...(input.heroBadgeEn !== undefined
+            ? { heroBadgeEn: input.heroBadgeEn }
+            : {}),
+          ...(input.heroTitleId !== undefined
+            ? { heroTitleId: input.heroTitleId }
+            : {}),
+          ...(input.heroTitleEn !== undefined
+            ? { heroTitleEn: input.heroTitleEn }
+            : {}),
+          ...(input.heroSubtitleId !== undefined
+            ? { heroSubtitleId: input.heroSubtitleId }
+            : {}),
+          ...(input.heroSubtitleEn !== undefined
+            ? { heroSubtitleEn: input.heroSubtitleEn }
+            : {}),
           themePreset: input.themePreset,
           accentColor: input.accentColor,
           arrivalCutoffHour: resolvedCutoffHour,
@@ -182,6 +240,12 @@ export async function updateHotelSettings(
       email: updated.email,
       logoUrl: updated.logoUrl,
       heroImageUrl: updated.heroImageUrl,
+      heroBadgeId: updated.heroBadgeId,
+      heroBadgeEn: updated.heroBadgeEn,
+      heroTitleId: updated.heroTitleId,
+      heroTitleEn: updated.heroTitleEn,
+      heroSubtitleId: updated.heroSubtitleId,
+      heroSubtitleEn: updated.heroSubtitleEn,
       themePreset: updated.themePreset,
       accentColor: updated.accentColor,
       arrivalCutoffHour: updated.arrivalCutoffHour,

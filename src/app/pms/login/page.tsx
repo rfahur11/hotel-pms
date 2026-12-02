@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AlertCircle, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,7 +15,6 @@ import { Label } from '@/components/ui/label';
 import { useLanguage } from '@/lib/i18n';
 
 export default function PmsLoginPage() {
-  const router = useRouter();
   const { locale, setLocale, t } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -26,26 +24,34 @@ export default function PmsLoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/pms/auth/login', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !data?.ok) {
         throw new Error(data?.message ?? `Login failed (HTTP ${res.status})`);
       }
-      if (data?.user?.role === 'HOUSEKEEPING') {
-        router.push('/pms/room-board');
-      } else {
-        router.push('/pms');
-      }
+
+      const rawNext = new URLSearchParams(window.location.search).get('next');
+      const safeNext =
+        rawNext && rawNext.startsWith('/pms') && !rawNext.startsWith('//')
+          ? rawNext
+          : null;
+      const target =
+        safeNext ||
+        data.redirectTo ||
+        (data?.user?.role === 'HOUSEKEEPING' ? '/pms/room-board' : '/pms');
+
+      window.location.assign(target);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.pmsLogin.authFailed);
-    } finally {
       setLoading(false);
     }
   }
