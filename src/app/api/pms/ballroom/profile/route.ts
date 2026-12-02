@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { getBallroomProfile, updateBallroomProfile } from '@/services/ballroom';
@@ -28,8 +29,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const profile = await updateBallroomProfile(body, session.userId);
-    revalidatePath('/', 'layout');
-    revalidatePath('/ballroom');
+    revalidatePublicHotelData();
     revalidatePath('/pms/rooms');
     return NextResponse.json({ profile });
   } catch (err) {

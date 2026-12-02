@@ -7,6 +7,7 @@ import {
   hotelSettings,
   type CachedGoogleReview,
 } from '@/db/schema';
+import { cachedPublicQuery } from '@/lib/cache';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 
 export const GOOGLE_REVIEW_SYNC_TTL_MS = 24 * 60 * 60 * 1000;
@@ -54,46 +55,53 @@ export interface PublicReviewsSummary {
   }>;
 }
 
-export async function getPublicReviewsSummary(): Promise<PublicReviewsSummary> {
-  const [[settingsRow], curated] = await Promise.all([
-    db
-      .select({
-        googlePlaceId: hotelSettings.googlePlaceId,
-        googleReviewUrl: hotelSettings.googleReviewUrl,
-        googleRating: hotelSettings.googleRating,
-        googleTotalReviews: hotelSettings.googleTotalReviews,
-        cachedGoogleReviews: hotelSettings.cachedGoogleReviews,
-        lastSyncedAt: hotelSettings.lastSyncedAt,
-      })
-      .from(hotelSettings)
-      .where(eq(hotelSettings.id, 1)),
-    db
-      .select({
-        id: guestReviews.id,
-        guestName: guestReviews.guestName,
-        rating: guestReviews.rating,
-        commentId: guestReviews.commentId,
-        commentEn: guestReviews.commentEn,
-        visitDate: guestReviews.visitDate,
-        source: guestReviews.source,
-      })
-      .from(guestReviews)
-      .where(eq(guestReviews.isFeatured, true))
-      .orderBy(desc(guestReviews.id))
-      .limit(9),
-  ]);
+const getPublicReviewsSummaryCached = cachedPublicQuery(
+  ['public-reviews-summary'],
+  async (): Promise<PublicReviewsSummary> => {
+    const [[settingsRow], curated] = await Promise.all([
+      db
+        .select({
+          googlePlaceId: hotelSettings.googlePlaceId,
+          googleReviewUrl: hotelSettings.googleReviewUrl,
+          googleRating: hotelSettings.googleRating,
+          googleTotalReviews: hotelSettings.googleTotalReviews,
+          cachedGoogleReviews: hotelSettings.cachedGoogleReviews,
+          lastSyncedAt: hotelSettings.lastSyncedAt,
+        })
+        .from(hotelSettings)
+        .where(eq(hotelSettings.id, 1)),
+      db
+        .select({
+          id: guestReviews.id,
+          guestName: guestReviews.guestName,
+          rating: guestReviews.rating,
+          commentId: guestReviews.commentId,
+          commentEn: guestReviews.commentEn,
+          visitDate: guestReviews.visitDate,
+          source: guestReviews.source,
+        })
+        .from(guestReviews)
+        .where(eq(guestReviews.isFeatured, true))
+        .orderBy(desc(guestReviews.id))
+        .limit(9),
+    ]);
 
-  return {
-    googlePlaceId: settingsRow?.googlePlaceId ?? '',
-    googleReviewUrl: settingsRow?.googleReviewUrl ?? '',
-    googleRating: settingsRow?.googleRating ?? 4.8,
-    googleTotalReviews: settingsRow?.googleTotalReviews ?? curated.length,
-    lastSyncedAt: settingsRow?.lastSyncedAt
-      ? settingsRow.lastSyncedAt.toISOString()
-      : null,
-    cachedGoogleReviews: settingsRow?.cachedGoogleReviews ?? [],
-    curatedReviews: curated,
-  };
+    return {
+      googlePlaceId: settingsRow?.googlePlaceId ?? '',
+      googleReviewUrl: settingsRow?.googleReviewUrl ?? '',
+      googleRating: settingsRow?.googleRating ?? 4.8,
+      googleTotalReviews: settingsRow?.googleTotalReviews ?? curated.length,
+      lastSyncedAt: settingsRow?.lastSyncedAt
+        ? settingsRow.lastSyncedAt.toISOString()
+        : null,
+      cachedGoogleReviews: settingsRow?.cachedGoogleReviews ?? [],
+      curatedReviews: curated,
+    };
+  }
+);
+
+export async function getPublicReviewsSummary(): Promise<PublicReviewsSummary> {
+  return getPublicReviewsSummaryCached();
 }
 
 export function isSyncCacheFresh(

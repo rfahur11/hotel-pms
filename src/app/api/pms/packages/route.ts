@@ -1,6 +1,6 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import {
@@ -30,8 +30,7 @@ export async function POST(request: NextRequest) {
       throw new ValidationError('Request body must be valid JSON.');
     }
     const created = await createFeaturedPackage(body, session.userId);
-    revalidatePath('/', 'layout');
-    revalidatePath('/');
+    revalidatePublicHotelData();
     return NextResponse.json({ package: created }, { status: 201 });
   } catch (err) {
     return handleApiError(err);

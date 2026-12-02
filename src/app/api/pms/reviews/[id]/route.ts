@@ -1,6 +1,6 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { deleteGuestReview, updateGuestReview } from '@/services/reviews';
@@ -27,7 +27,7 @@ export async function PATCH(
     }
 
     const review = await updateGuestReview(reviewId, body, session.userId);
-    revalidatePath('/', 'layout');
+    revalidatePublicHotelData();
     return NextResponse.json({ review });
   } catch (err) {
     return handleApiError(err);
@@ -47,7 +47,7 @@ export async function DELETE(
     }
 
     await deleteGuestReview(reviewId, session.userId);
-    revalidatePath('/', 'layout');
+    revalidatePublicHotelData();
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return handleApiError(err);

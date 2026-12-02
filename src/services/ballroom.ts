@@ -7,6 +7,7 @@ import {
   ballroomPackages,
   ballroomProfile,
 } from '@/db/schema';
+import { cachedPublicQuery } from '@/lib/cache';
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 
 export const ballroomGallerySlotSchema = z.object({
@@ -74,12 +75,19 @@ export const updateBallroomInquiryStatusSchema = z.object({
   status: z.enum(['NEW', 'CONTACTED', 'CONFIRMED', 'CANCELLED']),
 });
 
+const getBallroomProfileCached = cachedPublicQuery(
+  ['ballroom-profile'],
+  async () => {
+    const [profile] = await db
+      .select()
+      .from(ballroomProfile)
+      .where(eq(ballroomProfile.id, 1));
+    return profile ?? null;
+  }
+);
+
 export async function getBallroomProfile() {
-  const [profile] = await db
-    .select()
-    .from(ballroomProfile)
-    .where(eq(ballroomProfile.id, 1));
-  return profile ?? null;
+  return getBallroomProfileCached();
 }
 
 export async function updateBallroomProfile(
@@ -125,21 +133,25 @@ export async function updateBallroomProfile(
   });
 }
 
-export async function listBallroomPackages(activeOnly = false) {
-  const query = db
-    .select()
-    .from(ballroomPackages)
-    .orderBy(asc(ballroomPackages.sortOrder), asc(ballroomPackages.id));
-
-  if (activeOnly) {
-    return db
+const listActiveBallroomPackagesCached = cachedPublicQuery(
+  ['ballroom-packages-active'],
+  async () =>
+    db
       .select()
       .from(ballroomPackages)
       .where(eq(ballroomPackages.isActive, true))
-      .orderBy(asc(ballroomPackages.sortOrder), asc(ballroomPackages.id));
+      .orderBy(asc(ballroomPackages.sortOrder), asc(ballroomPackages.id))
+);
+
+export async function listBallroomPackages(activeOnly = false) {
+  if (activeOnly) {
+    return listActiveBallroomPackagesCached();
   }
 
-  return query;
+  return db
+    .select()
+    .from(ballroomPackages)
+    .orderBy(asc(ballroomPackages.sortOrder), asc(ballroomPackages.id));
 }
 
 export async function createBallroomPackage(

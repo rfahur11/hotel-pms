@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { auditLogs, socialHighlights } from '@/db/schema';
+import { cachedPublicQuery } from '@/lib/cache';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 
 export const SOCIAL_PLATFORMS = ['INSTAGRAM', 'TIKTOK', 'YOUTUBE'] as const;
@@ -106,11 +107,17 @@ export const createSocialHighlightSchema = z.object({
   sortOrder: z.number().int().min(0).max(999).default(0),
 });
 
+const listSocialHighlightsCached = cachedPublicQuery(
+  ['social-highlights'],
+  async () =>
+    db
+      .select()
+      .from(socialHighlights)
+      .orderBy(asc(socialHighlights.sortOrder), asc(socialHighlights.id))
+);
+
 export async function listSocialHighlights() {
-  return db
-    .select()
-    .from(socialHighlights)
-    .orderBy(asc(socialHighlights.sortOrder), asc(socialHighlights.id));
+  return listSocialHighlightsCached();
 }
 
 export async function createSocialHighlight(

@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { deleteBallroomPackage, updateBallroomPackage } from '@/services/ballroom';
@@ -25,7 +26,7 @@ export async function PATCH(
     }
 
     const pkg = await updateBallroomPackage(pkgId, body, session.userId);
-    revalidatePath('/ballroom');
+    revalidatePublicHotelData();
     revalidatePath('/pms/rooms');
     return NextResponse.json({ package: pkg });
   } catch (err) {
@@ -46,7 +47,7 @@ export async function DELETE(
     }
 
     const deleted = await deleteBallroomPackage(pkgId, session.userId);
-    revalidatePath('/ballroom');
+    revalidatePublicHotelData();
     revalidatePath('/pms/rooms');
     return NextResponse.json({ deleted });
   } catch (err) {

@@ -1,6 +1,6 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import {
@@ -26,7 +26,7 @@ export async function PATCH(
       throw new ValidationError('Request body must be valid JSON.');
     }
     const updated = await updateFeaturedPackage(pkgId, body, session.userId);
-    revalidatePath('/');
+    revalidatePublicHotelData();
     return NextResponse.json({ package: updated });
   } catch (err) {
     return handleApiError(err);
@@ -45,7 +45,7 @@ export async function DELETE(
       throw new ValidationError('Invalid package id.');
     }
     const deleted = await deleteFeaturedPackage(pkgId, session.userId);
-    revalidatePath('/');
+    revalidatePublicHotelData();
     return NextResponse.json({ deleted });
   } catch (err) {
     return handleApiError(err);

@@ -22,13 +22,11 @@ export const pool =
     connectionString: databaseUrl,
     max: process.env.NETLIFY ? 5 : 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: 15_000,
     ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   });
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForDb.pgPool = pool;
-}
+globalForDb.pgPool = pool;
 
-export const db = drizzle(pool, { schema });
+export const db = drizzle(pool, { schema, logger: false });
 export type DbClient = typeof db;

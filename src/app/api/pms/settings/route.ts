@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { getHotelSettings, updateHotelSettings } from '@/services/settings';
@@ -27,7 +28,7 @@ export async function PATCH(request: NextRequest) {
       throw new ValidationError('Request body must be valid JSON.');
     }
     const settings = await updateHotelSettings(body, session.userId);
-    revalidatePath('/', 'layout');
+    revalidatePublicHotelData();
     revalidatePath('/pms', 'layout');
     return NextResponse.json({ settings });
   } catch (err) {

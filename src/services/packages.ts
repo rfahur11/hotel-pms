@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { auditLogs, featuredPackages } from '@/db/schema';
+import { cachedPublicQuery } from '@/lib/cache';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 
 export const featuredPackageInputSchema = z.object({
@@ -32,12 +33,18 @@ export const featuredPackageInputSchema = z.object({
   sortOrder: z.number().int().min(0).max(99).default(0),
 });
 
+const listActiveFeaturedPackagesCached = cachedPublicQuery(
+  ['active-featured-packages'],
+  async () =>
+    db
+      .select()
+      .from(featuredPackages)
+      .where(eq(featuredPackages.isActive, true))
+      .orderBy(asc(featuredPackages.sortOrder), asc(featuredPackages.id))
+);
+
 export async function listActiveFeaturedPackages() {
-  return db
-    .select()
-    .from(featuredPackages)
-    .where(eq(featuredPackages.isActive, true))
-    .orderBy(asc(featuredPackages.sortOrder), asc(featuredPackages.id));
+  return listActiveFeaturedPackagesCached();
 }
 
 export async function listAllFeaturedPackages() {

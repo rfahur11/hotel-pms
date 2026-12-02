@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { auditLogs, hotelSettings } from '@/db/schema';
+import { cachedPublicQuery } from '@/lib/cache';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { THEME_PRESETS, type ThemePreset } from '@/lib/themes';
 
@@ -75,40 +76,47 @@ export interface HotelSettingsDto {
   googleReviewUrl: string;
 }
 
-export async function getHotelSettings(): Promise<HotelSettingsDto> {
-  const [row] = await db
-    .select()
-    .from(hotelSettings)
-    .where(eq(hotelSettings.id, 1));
+const getHotelSettingsCached = cachedPublicQuery(
+  ['hotel-settings'],
+  async (): Promise<HotelSettingsDto> => {
+    const [row] = await db
+      .select()
+      .from(hotelSettings)
+      .where(eq(hotelSettings.id, 1));
 
-  if (!row) {
-    throw new NotFoundError('Hotel settings not initialized. Run db:seed.');
+    if (!row) {
+      throw new NotFoundError('Hotel settings not initialized. Run db:seed.');
+    }
+
+    return {
+      id: row.id,
+      hotelName: row.hotelName,
+      tagline: row.tagline,
+      address: row.address,
+      phone: row.phone,
+      email: row.email,
+      logoUrl: row.logoUrl,
+      heroImageUrl: row.heroImageUrl,
+      heroBadgeId: row.heroBadgeId,
+      heroBadgeEn: row.heroBadgeEn,
+      heroTitleId: row.heroTitleId,
+      heroTitleEn: row.heroTitleEn,
+      heroSubtitleId: row.heroSubtitleId,
+      heroSubtitleEn: row.heroSubtitleEn,
+      themePreset: row.themePreset,
+      accentColor: row.accentColor,
+      arrivalCutoffHour: row.arrivalCutoffHour,
+      arrivalCutoffTime: row.arrivalCutoffTime,
+      checkInTime: row.checkInTime,
+      checkOutTime: row.checkOutTime,
+      googlePlaceId: row.googlePlaceId,
+      googleReviewUrl: row.googleReviewUrl,
+    };
   }
+);
 
-  return {
-    id: row.id,
-    hotelName: row.hotelName,
-    tagline: row.tagline,
-    address: row.address,
-    phone: row.phone,
-    email: row.email,
-    logoUrl: row.logoUrl,
-    heroImageUrl: row.heroImageUrl,
-    heroBadgeId: row.heroBadgeId,
-    heroBadgeEn: row.heroBadgeEn,
-    heroTitleId: row.heroTitleId,
-    heroTitleEn: row.heroTitleEn,
-    heroSubtitleId: row.heroSubtitleId,
-    heroSubtitleEn: row.heroSubtitleEn,
-    themePreset: row.themePreset,
-    accentColor: row.accentColor,
-    arrivalCutoffHour: row.arrivalCutoffHour,
-    arrivalCutoffTime: row.arrivalCutoffTime,
-    checkInTime: row.checkInTime,
-    checkOutTime: row.checkOutTime,
-    googlePlaceId: row.googlePlaceId,
-    googleReviewUrl: row.googleReviewUrl,
-  };
+export async function getHotelSettings(): Promise<HotelSettingsDto> {
+  return getHotelSettingsCached();
 }
 
 export async function updateHotelSettings(

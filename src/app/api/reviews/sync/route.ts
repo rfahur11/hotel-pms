@@ -1,6 +1,6 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { handleApiError } from '@/lib/http';
 import { syncGoogleReviews } from '@/services/reviews';
 
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       force,
       actorUserId: session.userId,
     });
-    revalidatePath('/', 'layout');
+    revalidatePublicHotelData();
     return NextResponse.json(result);
   } catch (err) {
     return handleApiError(err);

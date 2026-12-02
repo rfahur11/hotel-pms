@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { createBallroomPackage, listBallroomPackages } from '@/services/ballroom';
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pkg = await createBallroomPackage(body, session.userId);
-    revalidatePath('/ballroom');
+    revalidatePublicHotelData();
     revalidatePath('/pms/rooms');
     return NextResponse.json({ package: pkg }, { status: 201 });
   } catch (err) {

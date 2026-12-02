@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireStaffRole } from '@/lib/auth';
+import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
 import { createRoomType, listAllRoomTypes } from '@/services/room-types';
@@ -25,8 +26,7 @@ export async function POST(request: NextRequest) {
       throw new ValidationError('Request body must be valid JSON.');
     }
     const created = await createRoomType(body, session.userId);
-    revalidatePath('/');
-    revalidatePath('/rooms');
+    revalidatePublicHotelData();
     revalidatePath('/pms/rooms');
     return NextResponse.json({ roomType: created }, { status: 201 });
   } catch (err) {

@@ -3,7 +3,7 @@ import { BallroomClient } from '@/components/BallroomClient';
 import { getBallroomProfile, listBallroomPackages } from '@/services/ballroom';
 import { getHotelSettings } from '@/services/settings';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Aula & Ballroom | Hotel Paradise Sidareja',
