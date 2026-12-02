@@ -4,6 +4,7 @@ import {
   serial,
   text,
   integer,
+  doublePrecision,
   boolean,
   timestamp,
   date,
@@ -73,6 +74,17 @@ export const ballroomInquiryStatusEnum = pgEnum('ballroom_inquiry_status', [
   'CONFIRMED',
   'CANCELLED',
 ]);
+
+export const reviewSourceEnum = pgEnum('review_source', ['GOOGLE', 'DIRECT']);
+
+export interface CachedGoogleReview {
+  authorName: string;
+  rating: number;
+  text: string;
+  relativeTimeDescription: string;
+  publishTime: string;
+  authorPhotoUrl?: string;
+}
 
 export interface BallroomGallerySlot {
   url: string;
@@ -225,8 +237,35 @@ export const hotelSettings = pgTable('hotel_settings', {
   arrivalCutoffTime: text('arrival_cutoff_time').notNull().default('18:00'),
   checkInTime: text('check_in_time').notNull().default('14:00'),
   checkOutTime: text('check_out_time').notNull().default('12:00'),
+  googlePlaceId: text('google_place_id').notNull().default(''),
+  googleReviewUrl: text('google_review_url').notNull().default(''),
+  googleRating: doublePrecision('google_rating').notNull().default(4.8),
+  googleTotalReviews: integer('google_total_reviews').notNull().default(0),
+  cachedGoogleReviews: jsonb('cached_google_reviews')
+    .$type<CachedGoogleReview[]>()
+    .notNull()
+    .default([]),
+  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const guestReviews = pgTable(
+  'guest_reviews',
+  {
+    id: serial('id').primaryKey(),
+    guestName: text('guest_name').notNull(),
+    rating: integer('rating').notNull().default(5),
+    commentId: text('comment_id').notNull(),
+    commentEn: text('comment_en').notNull().default(''),
+    visitDate: text('visit_date').notNull(),
+    source: reviewSourceEnum('source').notNull().default('DIRECT'),
+    isFeatured: boolean('is_featured').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('guest_reviews_featured_idx').on(table.isFeatured, table.createdAt),
+  ]
+);
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),

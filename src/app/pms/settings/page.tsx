@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -14,7 +15,21 @@ import {
   Save,
 } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
-import { StaffAccountsSection } from '@/components/StaffAccountsSection';
+
+const StaffAccountsSection = dynamic(
+  () =>
+    import('@/components/StaffAccountsSection').then(
+      (m) => m.StaffAccountsSection
+    ),
+  { ssr: false }
+);
+const GoogleReviewsSettingsSection = dynamic(
+  () =>
+    import('@/components/GoogleReviewsSettingsSection').then(
+      (m) => m.GoogleReviewsSettingsSection
+    ),
+  { ssr: false }
+);
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -67,6 +82,8 @@ export default function PmsSettingsPage() {
   const [arrivalCutoffTime, setArrivalCutoffTime] = useState('18:00');
   const [checkInTime, setCheckInTime] = useState('14:00');
   const [checkOutTime, setCheckOutTime] = useState('12:00');
+  const [googlePlaceId, setGooglePlaceId] = useState('');
+  const [googleReviewUrl, setGoogleReviewUrl] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +107,8 @@ export default function PmsSettingsPage() {
         );
         setCheckInTime(s.checkInTime ?? '14:00');
         setCheckOutTime(s.checkOutTime ?? '12:00');
+        setGooglePlaceId(s.googlePlaceId ?? '');
+        setGoogleReviewUrl(s.googleReviewUrl ?? '');
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load settings.');
@@ -154,6 +173,8 @@ export default function PmsSettingsPage() {
           arrivalCutoffTime,
           checkInTime,
           checkOutTime,
+          googlePlaceId,
+          googleReviewUrl,
         }),
       });
       const json = await res.json();
@@ -315,6 +336,28 @@ export default function PmsSettingsPage() {
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="Jl. Jenderal Ahmad Yani No. 63, Sidareja, Cilacap, Jawa Tengah 53261"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-place-id">Google Place ID</Label>
+                  <Input
+                    id="set-place-id"
+                    value={googlePlaceId}
+                    onChange={(e) => setGooglePlaceId(e.target.value)}
+                    placeholder="ChIJ..."
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-review-url">Google Review Link</Label>
+                  <Input
+                    id="set-review-url"
+                    type="url"
+                    value={googleReviewUrl}
+                    onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                    placeholder="https://g.page/r/.../review"
                   />
                 </div>
               </CardContent>
@@ -484,6 +527,7 @@ export default function PmsSettingsPage() {
         )}
 
         <StaffAccountsSection />
+        <GoogleReviewsSettingsSection />
       </main>
     </div>
   );

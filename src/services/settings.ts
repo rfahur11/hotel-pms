@@ -32,6 +32,14 @@ export const updateHotelSettingsSchema = z.object({
     .string()
     .regex(/^\d{2}:\d{2}$/, 'checkOutTime must be HH:MM')
     .default('12:00'),
+  googlePlaceId: z.string().trim().max(160).optional(),
+  googleReviewUrl: z
+    .string()
+    .trim()
+    .url('googleReviewUrl must be a valid URL')
+    .max(500)
+    .optional()
+    .or(z.literal('')),
 });
 
 export type UpdateHotelSettingsInput = z.infer<typeof updateHotelSettingsSchema>;
@@ -51,6 +59,8 @@ export interface HotelSettingsDto {
   arrivalCutoffTime: string;
   checkInTime: string;
   checkOutTime: string;
+  googlePlaceId: string;
+  googleReviewUrl: string;
 }
 
 export async function getHotelSettings(): Promise<HotelSettingsDto> {
@@ -78,6 +88,8 @@ export async function getHotelSettings(): Promise<HotelSettingsDto> {
     arrivalCutoffTime: row.arrivalCutoffTime,
     checkInTime: row.checkInTime,
     checkOutTime: row.checkOutTime,
+    googlePlaceId: row.googlePlaceId,
+    googleReviewUrl: row.googleReviewUrl,
   };
 }
 
@@ -114,6 +126,12 @@ export async function updateHotelSettings(
         arrivalCutoffTime: resolvedCutoffTime,
         checkInTime: input.checkInTime,
         checkOutTime: input.checkOutTime,
+        ...(input.googlePlaceId !== undefined
+          ? { googlePlaceId: input.googlePlaceId }
+          : {}),
+        ...(input.googleReviewUrl !== undefined
+          ? { googleReviewUrl: input.googleReviewUrl }
+          : {}),
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
@@ -132,6 +150,12 @@ export async function updateHotelSettings(
           arrivalCutoffTime: resolvedCutoffTime,
           checkInTime: input.checkInTime,
           checkOutTime: input.checkOutTime,
+          ...(input.googlePlaceId !== undefined
+            ? { googlePlaceId: input.googlePlaceId }
+            : {}),
+          ...(input.googleReviewUrl !== undefined
+            ? { googleReviewUrl: input.googleReviewUrl }
+            : {}),
           updatedAt: new Date(),
         },
       })
@@ -164,6 +188,8 @@ export async function updateHotelSettings(
       arrivalCutoffTime: updated.arrivalCutoffTime,
       checkInTime: updated.checkInTime,
       checkOutTime: updated.checkOutTime,
+      googlePlaceId: updated.googlePlaceId,
+      googleReviewUrl: updated.googleReviewUrl,
     };
   });
 }

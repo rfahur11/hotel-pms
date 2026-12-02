@@ -40,6 +40,7 @@ import {
   type RoomTypeAvailabilityItem,
 } from '@/components/RoomsCarousel';
 import { SocialHighlightsSection } from '@/components/SocialHighlightsSection';
+import { GoogleReviewsSection } from '@/components/GoogleReviewsSection';
 import { getDefaultStayDates } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
 import { getThemeTokens } from '@/lib/themes';
@@ -552,6 +553,9 @@ export default function HomePage() {
             })}
           </div>
         </section>
+
+        {/* Verified Google & Curated Guest Reviews */}
+        <GoogleReviewsSection themePreset={settings?.themePreset} />
 
         {/* Social Media Reels & Video Tour */}
         <SocialHighlightsSection themePreset={settings?.themePreset} />

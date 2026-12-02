@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowRight,
   ClipboardList,
+  MessageCircle,
   RefreshCw,
   Search,
   X,
@@ -79,21 +80,29 @@ export default function PmsDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [todayIso, setTodayIso] = useState<string>('');
+  const [googleReviewUrl, setGoogleReviewUrl] = useState<string>('');
+  const [hotelName, setHotelName] = useState<string>('Hotel Paradise Sidareja');
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [bRes, rRes] = await Promise.all([
+      const [bRes, rRes, sRes] = await Promise.all([
         fetch('/api/pms/bookings', { cache: 'no-store' }),
         fetch('/api/pms/rooms', { cache: 'no-store' }),
+        fetch('/api/pms/settings', { cache: 'no-store' }),
       ]);
       const bJson = await bRes.json();
       const rJson = await rRes.json();
+      const sJson = sRes.ok ? await sRes.json() : null;
       if (!bRes.ok) throw new Error(bJson?.message ?? `Bookings HTTP ${bRes.status}`);
       if (!rRes.ok) throw new Error(rJson?.message ?? `Rooms HTTP ${rRes.status}`);
       setBookings(bJson.bookings ?? []);
       setRooms(rJson.rooms ?? []);
+      if (sJson?.settings) {
+        setGoogleReviewUrl(sJson.settings.googleReviewUrl ?? '');
+        if (sJson.settings.hotelName) setHotelName(sJson.settings.hotelName);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load PMS data.');
     } finally {
@@ -111,17 +120,23 @@ export default function PmsDashboardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const [bRes, rRes] = await Promise.all([
+        const [bRes, rRes, sRes] = await Promise.all([
           fetch('/api/pms/bookings'),
           fetch('/api/pms/rooms'),
+          fetch('/api/pms/settings'),
         ]);
         const bJson = await bRes.json();
         const rJson = await rRes.json();
+        const sJson = sRes.ok ? await sRes.json() : null;
         if (cancelled) return;
         if (!bRes.ok) throw new Error(bJson?.message ?? `Bookings HTTP ${bRes.status}`);
         if (!rRes.ok) throw new Error(rJson?.message ?? `Rooms HTTP ${rRes.status}`);
         setBookings(bJson.bookings ?? []);
         setRooms(rJson.rooms ?? []);
+        if (sJson?.settings) {
+          setGoogleReviewUrl(sJson.settings.googleReviewUrl ?? '');
+          if (sJson.settings.hotelName) setHotelName(sJson.settings.hotelName);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load PMS data.');
@@ -378,16 +393,34 @@ export default function PmsDashboardPage() {
                       {formatCurrencyIDR(b.balanceCents ?? 0)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/pms/folios/${b.id}`}
-                        className={cn(
-                          buttonVariants({ size: 'xs' }),
-                          'gap-1 bg-slate-900 text-white hover:bg-slate-800',
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {b.status === 'CHECKED_OUT' && googleReviewUrl && b.guestPhone && (
+                          <a
+                            href={`https://wa.me/${b.guestPhone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(
+                              `Halo ${b.guestName}, terima kasih telah menginap di ${hotelName}. Kami sangat menghargai ulasan Anda di Google: ${googleReviewUrl}`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={cn(
+                              buttonVariants({ size: 'xs', variant: 'outline' }),
+                              'gap-1 border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
+                            )}
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            Minta Ulasan Google (WA)
+                          </a>
                         )}
-                      >
-                        Manage
-                        <ArrowRight className="h-3 w-3" />
-                      </Link>
+                        <Link
+                          href={`/pms/folios/${b.id}`}
+                          className={cn(
+                            buttonVariants({ size: 'xs' }),
+                            'gap-1 bg-slate-900 text-white hover:bg-slate-800',
+                          )}
+                        >
+                          Manage
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
