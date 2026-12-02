@@ -1,31 +1,31 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import {
-  Cormorant_Garamond,
-  Geist_Mono,
-  Plus_Jakarta_Sans,
-} from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { LanguageProvider, type Locale } from '@/lib/i18n';
 import { LiveSyncWatcher } from '@/components/LiveSyncWatcher';
 import { getHotelSettings } from '@/services/settings';
 import type { ThemePreset } from '@/lib/themes';
 
-const plusJakarta = Plus_Jakarta_Sans({
+const plusJakarta = localFont({
+  src: '../fonts/plus-jakarta-sans-latin-wght-normal.woff2',
   variable: '--font-sans',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '400 700',
+  display: 'swap',
 });
 
-const cormorant = Cormorant_Garamond({
+const cormorant = localFont({
+  src: '../fonts/cormorant-garamond-latin-wght-normal.woff2',
   variable: '--font-serif',
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: '500 700',
+  display: 'swap',
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: '../fonts/geist-mono-latin-wght-normal.woff2',
   variable: '--font-mono',
-  subsets: ['latin'],
+  weight: '100 900',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
