@@ -1,24 +1,103 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import {
   auditLogs,
+  bookings,
   guestReviews,
   hotelSettings,
   type CachedGoogleReview,
 } from '@/db/schema';
 import { cachedPublicQuery } from '@/lib/cache';
-import { NotFoundError, ValidationError } from '@/lib/errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '@/lib/errors';
 
 export const GOOGLE_REVIEW_SYNC_TTL_MS = 24 * 60 * 60 * 1000;
 
+export const submitVerifiedStayReviewSchema = z.object({
+  bookingCode: z.string().trim().min(3).max(40),
+  contact: z.string().trim().min(3).max(160),
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().min(4, 'Review comment must be at least 4 characters.').max(600),
+});
+
+function formatVisitMonth(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+export async function submitVerifiedStayReview(rawInput: unknown) {
+  const parsed = submitVerifiedStayReviewSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+  const { bookingCode, contact, rating, comment } = parsed.data;
+
+  const [booking] = await db
+    .select()
+    .from(bookings)
+    .where(eq(bookings.bookingCode, bookingCode));
+
+  if (!booking) {
+    throw new NotFoundError(`Booking ${bookingCode} not found.`);
+  }
+
+  const emailMatches = booking.guestEmail.toLowerCase() === contact.toLowerCase();
+  const phoneMatches = booking.guestPhone === contact;
+  if (!emailMatches && !phoneMatches) {
+    throw new ForbiddenError('Contact does not match booking record.');
+  }
+
+  if (booking.status !== 'CHECKED_OUT') {
+    throw new ValidationError('Reviews can only be submitted after check-out.');
+  }
+
+  const [existing] = await db
+    .select({ id: guestReviews.id })
+    .from(guestReviews)
+    .where(eq(guestReviews.bookingId, booking.id));
+
+  if (existing) {
+    throw new ConflictError('A review has already been submitted for this stay.');
+  }
+
+  const [created] = await db
+    .insert(guestReviews)
+    .values({
+      roomTypeId: booking.roomTypeId,
+      bookingId: booking.id,
+      guestName: booking.guestName,
+      rating,
+      commentId: comment,
+      commentEn: comment,
+      visitDate: formatVisitMonth(booking.checkOutDate),
+      source: 'DIRECT_STAY',
+      isApproved: false,
+      isFeatured: false,
+    })
+    .returning();
+
+  return created;
+}
+
 export const createGuestReviewSchema = z.object({
+  roomTypeId: z.coerce.number().int().positive().nullable().optional(),
   guestName: z.string().trim().min(2).max(120),
   rating: z.coerce.number().int().min(1).max(5).default(5),
   commentId: z.string().trim().min(4).max(600),
   commentEn: z.string().trim().max(600).default(''),
   visitDate: z.string().trim().min(2).max(40),
-  source: z.enum(['GOOGLE', 'DIRECT']).default('DIRECT'),
+  source: z.enum(['GOOGLE', 'DIRECT', 'DIRECT_STAY']).default('DIRECT'),
+  isApproved: z.boolean().default(true),
   isFeatured: z.boolean().default(true),
 });
 
@@ -51,7 +130,7 @@ export interface PublicReviewsSummary {
     commentId: string;
     commentEn: string;
     visitDate: string;
-    source: 'GOOGLE' | 'DIRECT';
+    source: 'GOOGLE' | 'DIRECT' | 'DIRECT_STAY';
   }>;
 }
 
@@ -81,7 +160,12 @@ const getPublicReviewsSummaryCached = cachedPublicQuery(
           source: guestReviews.source,
         })
         .from(guestReviews)
-        .where(eq(guestReviews.isFeatured, true))
+        .where(
+          and(
+            eq(guestReviews.isFeatured, true),
+            eq(guestReviews.isApproved, true)
+          )
+        )
         .orderBy(desc(guestReviews.id))
         .limit(9),
     ]);
@@ -256,12 +340,15 @@ export async function listGuestReviews() {
   return db
     .select({
       id: guestReviews.id,
+      roomTypeId: guestReviews.roomTypeId,
+      bookingId: guestReviews.bookingId,
       guestName: guestReviews.guestName,
       rating: guestReviews.rating,
       commentId: guestReviews.commentId,
       commentEn: guestReviews.commentEn,
       visitDate: guestReviews.visitDate,
       source: guestReviews.source,
+      isApproved: guestReviews.isApproved,
       isFeatured: guestReviews.isFeatured,
       createdAt: guestReviews.createdAt,
     })

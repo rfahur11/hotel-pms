@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, CheckCircle2, Plus, RefreshCw } from 'lucide-react';
 import { PmsNav } from '@/components/PmsNav';
+import { broadcastParadiseSync } from '@/lib/broadcast';
 import { formatCurrencyIDR } from '@/lib/format';
 
 interface FolioDetailPayload {
@@ -110,6 +111,7 @@ function PmsFolioDetailContent() {
     try {
       await fn();
       await loadDetail();
+      broadcastParadiseSync('booking');
       router.refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Operation failed.');

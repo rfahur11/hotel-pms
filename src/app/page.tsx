@@ -16,6 +16,7 @@ import {
   Clock,
   Compass,
   ExternalLink,
+  Loader2,
   MapPin,
   Phone,
   RefreshCw,
@@ -91,6 +92,7 @@ export default function HomePage() {
   const totalGuests = adults + childrenCount;
 
   const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roomTypes, setRoomTypes] = useState<RoomTypeAvailability[]>([]);
   const [featuredPackages, setFeaturedPackages] = useState<FeaturedPackageItem[]>([]);
@@ -172,6 +174,9 @@ export default function HomePage() {
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (searching) return;
+    setSearching(true);
+    window.dispatchEvent(new Event('paradise:nav-start'));
     const qs = new URLSearchParams({
       checkIn,
       checkOut,
@@ -280,11 +285,19 @@ export default function HomePage() {
             <div className="flex items-end">
               <button
                 type="submit"
-                disabled={loading}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-xs font-semibold uppercase tracking-wider transition disabled:opacity-50 ${tokens.primaryBtn}`}
+                disabled={loading || searching}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-xs font-semibold uppercase tracking-wider transition disabled:opacity-70 ${tokens.primaryBtn}`}
               >
-                <Search className="h-4 w-4" />
-                {t.hero.checkAvailability}
+                {searching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search className="h-4 w-4" />
+                )}
+                {searching
+                  ? locale === 'id'
+                    ? 'Memeriksa ketersediaan...'
+                    : 'Checking availability...'
+                  : t.hero.checkAvailability}
               </button>
             </div>
           </form>

@@ -19,10 +19,7 @@ import {
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { GuestsRoomsPicker } from '@/components/GuestsRoomsPicker';
 import { PublicHeader } from '@/components/PublicHeader';
-import {
-  QuickBookModal,
-  RoomDetailsModal,
-} from '@/components/RoomModals';
+import { RoomDetailsModal } from '@/components/RoomModals';
 import type { RoomTypeAvailabilityItem } from '@/components/RoomsCarousel';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -73,14 +70,11 @@ export function RoomsCatalogClient({
   const [category, setCategory] = useState<CategoryFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortMode>('RECOMMENDED');
 
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [roomTypes, setRoomTypes] = useState<RoomTypeAvailabilityItem[]>([]);
   const [detailsRoom, setDetailsRoom] = useState<RoomTypeAvailabilityItem | null>(
-    null
-  );
-  const [bookingRoom, setBookingRoom] = useState<RoomTypeAvailabilityItem | null>(
     null
   );
 
@@ -430,10 +424,26 @@ export function RoomsCatalogClient({
                       <Button
                         type="button"
                         disabled={soldOut}
-                        onClick={() => setBookingRoom(rt)}
+                        onClick={() => {
+                          window.dispatchEvent(new Event('paradise:nav-start'));
+                          const qs = new URLSearchParams({
+                            roomTypeId: String(rt.id),
+                            roomName: rt.name,
+                            checkIn,
+                            checkOut,
+                            guests: String(adults + childrenCount),
+                            adults: String(adults),
+                            children: String(childrenCount),
+                            rooms: String(roomsCount),
+                            nights: String(rt.nightsCount),
+                            total: String(grandTotal),
+                            rate: String(rt.baseRateCents),
+                          });
+                          router.push(`/checkout?${qs.toString()}`);
+                        }}
                         className="w-full bg-[#133C2D] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#0F2D25]"
                       >
-                        Book Now
+                        {locale === 'id' ? 'Pesan Sekarang' : 'Book Now'}
                       </Button>
                       <Link
                         href={detailHref}
@@ -456,17 +466,24 @@ export function RoomsCatalogClient({
       <RoomDetailsModal
         room={detailsRoom}
         onClose={() => setDetailsRoom(null)}
-        onBookNow={(room) => setBookingRoom(room)}
-      />
-
-      <QuickBookModal
-        room={bookingRoom}
-        checkIn={checkIn}
-        checkOut={checkOut}
-        adults={adults}
-        childrenCount={childrenCount}
-        roomsCount={roomsCount}
-        onClose={() => setBookingRoom(null)}
+        onBookNow={(rt) => {
+          setDetailsRoom(null);
+          window.dispatchEvent(new Event('paradise:nav-start'));
+          const qs = new URLSearchParams({
+            roomTypeId: String(rt.id),
+            roomName: rt.name,
+            checkIn,
+            checkOut,
+            guests: String(adults + childrenCount),
+            adults: String(adults),
+            children: String(childrenCount),
+            rooms: String(roomsCount),
+            nights: String(rt.nightsCount),
+            total: String(rt.totalAmountCents * roomsCount),
+            rate: String(rt.baseRateCents),
+          });
+          router.push(`/checkout?${qs.toString()}`);
+        }}
       />
     </div>
   );

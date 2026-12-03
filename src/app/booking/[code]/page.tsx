@@ -10,13 +10,16 @@ import {
   Clock,
   Copy,
   Info,
+  Loader2,
   MapPin,
   MessageCircle,
   Printer,
   RefreshCw,
+  Star,
 } from 'lucide-react';
 import { PublicHeader } from '@/components/PublicHeader';
 import { Button } from '@/components/ui/button';
+import { PARADISE_SYNC_CHANNEL, type ParadiseSyncEvent } from '@/lib/broadcast';
 import { formatCurrencyIDR } from '@/lib/format';
 import {
   buildRoomBookingWhatsAppMessage,
@@ -41,9 +44,10 @@ interface BookingDetailResponse {
     guestName: string;
     expiresAt: string | null;
     arrivalCutoffAt: string | null;
-    roomType: { name: string } | null;
+    roomType: { id?: number; name: string } | null;
     assignedRoom: { roomNumber: string; floor: number } | null;
   };
+  hasReview?: boolean;
   folio: {
     roomTotalCents: number;
     extrasTotalCents: number;
@@ -67,31 +71,84 @@ function BookingDetailContent() {
   const [checkInTime, setCheckInTime] = useState('14:00');
   const [checkOutTime, setCheckOutTime] = useState('12:00');
   const [cutoffHour, setCutoffHour] = useState(18);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
-  const loadBooking = useCallback(async () => {
-    if (!contact) {
-      setError(t.bookingDetail.contactRequired);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!data || submittingReview) return;
+    setSubmittingReview(true);
+    setReviewError(null);
     try {
-      const res = await fetch(
-        `/api/bookings/${encodeURIComponent(code)}?contact=${encodeURIComponent(contact)}`,
-      );
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookingCode: data.booking.bookingCode,
+          contact,
+          rating: reviewRating,
+          comment: reviewComment,
+        }),
+      });
       const json = await res.json();
       if (!res.ok) {
         throw new Error(json?.message ?? `HTTP ${res.status}`);
       }
-      setData(json);
-      saveRecentBooking({ code: json.booking.bookingCode, contact });
+      setReviewSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to fetch booking.');
+      setReviewError(
+        err instanceof Error
+          ? err.message
+          : locale === 'id'
+            ? 'Gagal mengirim ulasan.'
+            : 'Failed to submit review.'
+      );
     } finally {
-      setLoading(false);
+      setSubmittingReview(false);
     }
-  }, [code, contact, t.bookingDetail.contactRequired]);
+  }
+
+  const loadBooking = useCallback(
+    async (silent = false) => {
+      if (!contact) {
+        if (!silent) {
+          setError(t.bookingDetail.contactRequired);
+          setLoading(false);
+        }
+        return;
+      }
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const res = await fetch(
+          `/api/bookings/${encodeURIComponent(code)}?contact=${encodeURIComponent(contact)}`,
+          { cache: 'no-store' }
+        );
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(json?.message ?? `HTTP ${res.status}`);
+        }
+        setData(json);
+        saveRecentBooking({ code: json.booking.bookingCode, contact });
+      } catch (err) {
+        if (!silent) {
+          setError(
+            err instanceof Error ? err.message : 'Unable to fetch booking.'
+          );
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [code, contact, t.bookingDetail.contactRequired]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +162,10 @@ function BookingDetailContent() {
       }
       try {
         const [res, settingsRes] = await Promise.all([
-          fetch(`/api/bookings/${encodeURIComponent(code)}?contact=${encodeURIComponent(contact)}`),
+          fetch(
+            `/api/bookings/${encodeURIComponent(code)}?contact=${encodeURIComponent(contact)}`,
+            { cache: 'no-store' }
+          ),
           fetch('/api/settings'),
         ]);
         const json = await res.json();
@@ -138,6 +198,53 @@ function BookingDetailContent() {
       cancelled = true;
     };
   }, [code, contact, t.bookingDetail.contactRequired]);
+
+  const bookingStatus = data?.booking.status;
+  useEffect(() => {
+    if (!contact || !data) return;
+
+    const refreshSilently = () => {
+      void loadBooking(true);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshSilently();
+      }
+    };
+
+    window.addEventListener('focus', refreshSilently);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel === 'function') {
+      channel = new BroadcastChannel(PARADISE_SYNC_CHANNEL);
+      channel.onmessage = (event: MessageEvent<ParadiseSyncEvent>) => {
+        const topic = event.data?.topic;
+        if (topic === 'booking' || topic === 'rooms') {
+          refreshSilently();
+        }
+      };
+    }
+
+    const isArchived = bookingStatus === 'CANCELLED';
+    const intervalId = isArchived
+      ? null
+      : window.setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            refreshSilently();
+          }
+        }, 5000);
+
+    return () => {
+      window.removeEventListener('focus', refreshSilently);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      channel?.close();
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [contact, data, bookingStatus, loadBooking]);
 
   async function handleCopyCode(bookingCode: string) {
     try {
@@ -325,6 +432,115 @@ function BookingDetailContent() {
               </dd>
             </div>
           </dl>
+        </div>
+      )}
+
+      {/* Verified Guest Stay Review Submission */}
+      {booking.status === 'CHECKED_OUT' && !data.hasReview && (
+        <div className="rounded-2xl border border-[#E6E1D6] bg-white p-6 shadow-2xs print:hidden">
+          {reviewSubmitted ? (
+            <div className="flex items-start gap-3 text-sm text-emerald-800">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+              <div>
+                <p className="font-semibold">
+                  {locale === 'id'
+                    ? 'Terima kasih! Ulasan Anda akan tampil setelah verifikasi singkat.'
+                    : 'Thank you! Your review will appear after a brief verification.'}
+                </p>
+                {booking.roomType?.name && (
+                  <p className="mt-1 text-xs text-[#5C6660]">
+                    {booking.roomType.name} · {reviewRating}/5
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleReviewSubmit} className="space-y-4">
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-[#133C2D]">
+                  {locale === 'id'
+                    ? 'Bagikan Pengalaman Menginap Anda'
+                    : 'Share Your Stay Experience'}
+                </h2>
+                <p className="mt-1 text-xs text-[#5C6660]">
+                  {booking.roomType?.name
+                    ? `${booking.roomType.name} · ${booking.checkInDate} → ${booking.checkOutDate}`
+                    : `${booking.checkInDate} → ${booking.checkOutDate}`}
+                </p>
+              </div>
+
+              {reviewError && (
+                <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{reviewError}</span>
+                </div>
+              )}
+
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-[#133C2D]">
+                  {locale === 'id' ? 'Penilaian Kamar' : 'Room Rating'}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      aria-label={`${star} star`}
+                      className="rounded-md p-1 transition hover:scale-105"
+                    >
+                      <Star
+                        className={`h-6 w-6 ${
+                          star <= reviewRating
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-stone-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="verified-review-comment"
+                  className="mb-1.5 block text-xs font-medium text-[#133C2D]"
+                >
+                  {locale === 'id' ? 'Ulasan Singkat' : 'Short Review'}
+                </label>
+                <textarea
+                  id="verified-review-comment"
+                  rows={3}
+                  required
+                  minLength={4}
+                  maxLength={600}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder={
+                    locale === 'id'
+                      ? 'Ceritakan kenyamanan kamar, kebersihan, dan pelayanan kami...'
+                      : 'Tell us about room comfort, cleanliness, and service...'
+                  }
+                  className="w-full rounded-xl border border-[#D6CFC0] bg-white px-3.5 py-2.5 text-sm text-[#133C2D] focus:border-[#133C2D] focus:outline-none focus:ring-1 focus:ring-[#133C2D]"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={submittingReview}
+                className="gap-2 rounded-xl bg-[#133C2D] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0F3024]"
+              >
+                {submittingReview && <Loader2 className="h-4 w-4 animate-spin" />}
+                {submittingReview
+                  ? locale === 'id'
+                    ? 'Mengirim Ulasan...'
+                    : 'Submitting Review...'
+                  : locale === 'id'
+                    ? 'Kirim Ulasan Terverifikasi'
+                    : 'Submit Verified Review'}
+              </Button>
+            </form>
+          )}
         </div>
       )}
 

@@ -1,9 +1,11 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import localFont from 'next/font/local';
 import './globals.css';
 import { LanguageProvider, type Locale } from '@/lib/i18n';
 import { LiveSyncWatcher } from '@/components/LiveSyncWatcher';
+import { TopNavProgress } from '@/components/TopNavProgress';
 import { getHotelSettings } from '@/services/settings';
 import type { ThemePreset } from '@/lib/themes';
 
@@ -71,6 +73,9 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
       className={`${plusJakarta.variable} ${cormorant.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-[var(--brand-bg)]">
+        <Suspense fallback={null}>
+          <TopNavProgress />
+        </Suspense>
         <LanguageProvider initialLocale={initialLocale}>
           <LiveSyncWatcher />
           {children}

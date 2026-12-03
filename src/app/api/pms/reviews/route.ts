@@ -1,4 +1,7 @@
+import { asc } from 'drizzle-orm';
 import { NextResponse, type NextRequest } from 'next/server';
+import { db } from '@/db';
+import { roomTypes } from '@/db/schema';
 import { requireStaffRole } from '@/lib/auth';
 import { revalidatePublicHotelData } from '@/lib/cache';
 import { ValidationError } from '@/lib/errors';
@@ -14,11 +17,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   try {
     await requireStaffRole(['ADMIN', 'FRONT_DESK'], request);
-    const [summary, reviews] = await Promise.all([
+    const [summary, reviews, rooms] = await Promise.all([
       getPublicReviewsSummary(),
       listGuestReviews(),
+      db
+        .select({ id: roomTypes.id, name: roomTypes.name })
+        .from(roomTypes)
+        .orderBy(asc(roomTypes.baseRateCents)),
     ]);
-    return NextResponse.json({ summary, reviews });
+    return NextResponse.json({ summary, reviews, roomTypes: rooms });
   } catch (err) {
     return handleApiError(err);
   }

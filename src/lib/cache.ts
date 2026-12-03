@@ -30,6 +30,7 @@ export function revalidatePublicHotelData() {
   revalidateTag(PUBLIC_DATA_CACHE_TAG, 'max');
   revalidatePath('/', 'layout');
   revalidatePath('/');
+  revalidatePath('/rooms', 'layout');
   revalidatePath('/rooms');
   revalidatePath('/ballroom');
 }

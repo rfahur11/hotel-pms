@@ -75,7 +75,11 @@ export const ballroomInquiryStatusEnum = pgEnum('ballroom_inquiry_status', [
   'CANCELLED',
 ]);
 
-export const reviewSourceEnum = pgEnum('review_source', ['GOOGLE', 'DIRECT']);
+export const reviewSourceEnum = pgEnum('review_source', [
+  'GOOGLE',
+  'DIRECT',
+  'DIRECT_STAY',
+]);
 
 export interface CachedGoogleReview {
   authorName: string;
@@ -275,17 +279,29 @@ export const guestReviews = pgTable(
   'guest_reviews',
   {
     id: serial('id').primaryKey(),
+    roomTypeId: integer('room_type_id').references(() => roomTypes.id, {
+      onDelete: 'set null',
+    }),
+    bookingId: integer('booking_id')
+      .unique()
+      .references(() => bookings.id, { onDelete: 'set null' }),
     guestName: text('guest_name').notNull(),
     rating: integer('rating').notNull().default(5),
     commentId: text('comment_id').notNull(),
     commentEn: text('comment_en').notNull().default(''),
     visitDate: text('visit_date').notNull(),
     source: reviewSourceEnum('source').notNull().default('DIRECT'),
+    isApproved: boolean('is_approved').notNull().default(true),
     isFeatured: boolean('is_featured').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index('guest_reviews_featured_idx').on(table.isFeatured, table.createdAt),
+    index('guest_reviews_room_approved_idx').on(
+      table.roomTypeId,
+      table.isApproved,
+      table.createdAt
+    ),
   ]
 );
 

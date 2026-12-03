@@ -59,6 +59,16 @@ export function PmsNav() {
   const { locale, setLocale, t } = useLanguage();
   const [hotelName, setHotelName] = useState('Hotel PMS');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const detail = (e as CustomEvent<{ syncing?: boolean }>).detail;
+      setSyncing(Boolean(detail?.syncing));
+    };
+    window.addEventListener('paradise:pms-sync', onSync);
+    return () => window.removeEventListener('paradise:pms-sync', onSync);
+  }, []);
 
   const navItems = [
     { href: '/pms', label: t.pmsNav.frontDesk, icon: ClipboardList },
@@ -129,6 +139,23 @@ export function PmsNav() {
 
         {/* Desktop Right Actions */}
         <div className="hidden shrink-0 items-center gap-2.5 md:flex">
+          <span
+            aria-live="polite"
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+              syncing
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-slate-50 text-slate-600'
+            )}
+          >
+            <span
+              className={cn(
+                'h-1.5 w-1.5 rounded-full',
+                syncing ? 'animate-ping bg-emerald-600' : 'bg-emerald-500'
+              )}
+            />
+            {syncing ? 'Syncing...' : 'Live'}
+          </span>
           <PmsLanguagePill locale={locale} onChange={setLocale} />
           <Link
             href="/"

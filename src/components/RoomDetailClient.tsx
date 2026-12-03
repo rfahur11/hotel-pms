@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import {
   ArrowRight,
@@ -20,8 +21,6 @@ import {
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { GuestsRoomsPicker } from '@/components/GuestsRoomsPicker';
 import { PublicHeader } from '@/components/PublicHeader';
-import { QuickBookModal } from '@/components/RoomModals';
-import type { RoomTypeAvailabilityItem } from '@/components/RoomsCarousel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -57,6 +56,7 @@ interface RoomDetailClientProps {
   room: RoomDetailDto;
   otherRooms: RoomDetailDto[];
   reviews: RoomReviewRow[];
+  googleReviewUrl?: string;
   initialCheckIn?: string;
   initialCheckOut?: string;
   initialAdults: number;
@@ -78,20 +78,21 @@ export function RoomDetailClient({
   room,
   otherRooms,
   reviews,
+  googleReviewUrl,
   initialCheckIn,
   initialCheckOut,
   initialAdults,
   initialChildren,
   initialRooms,
 }: RoomDetailClientProps) {
+  const router = useRouter();
   const [checkIn, setCheckIn] = useState(initialCheckIn ?? '');
   const [checkOut, setCheckOut] = useState(initialCheckOut ?? '');
   const [adults, setAdults] = useState(initialAdults);
   const [childrenCount, setChildrenCount] = useState(initialChildren);
   const [roomsCount, setRoomsCount] = useState(initialRooms);
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const { t } = useLanguage();
-  const [bookingOpen, setBookingOpen] = useState(false);
+  const { locale, t } = useLanguage();
 
   useEffect(() => {
     if (initialCheckIn && initialCheckOut) return;
@@ -113,12 +114,24 @@ export function RoomDetailClient({
   const subtotalPerRoom = room.baseRateCents * nightsCount;
   const grandTotal = subtotalPerRoom * roomsCount;
 
-  const bookableRoomItem: RoomTypeAvailabilityItem = {
-    ...room,
-    availableRooms: 1,
-    nightsCount,
-    totalAmountCents: subtotalPerRoom,
-  };
+  function handleReserve() {
+    if (!checkIn || !checkOut) return;
+    window.dispatchEvent(new Event('paradise:nav-start'));
+    const qs = new URLSearchParams({
+      roomTypeId: String(room.id),
+      roomName: room.name,
+      checkIn,
+      checkOut,
+      guests: String(adults + childrenCount),
+      adults: String(adults),
+      children: String(childrenCount),
+      rooms: String(roomsCount),
+      nights: String(nightsCount),
+      total: String(grandTotal),
+      rate: String(room.baseRateCents),
+    });
+    router.push(`/checkout?${qs.toString()}`);
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1C2420]">
@@ -339,10 +352,10 @@ export function RoomDetailClient({
                   type="button"
                   size="lg"
                   disabled={!checkIn || !checkOut}
-                  onClick={() => setBookingOpen(true)}
+                  onClick={handleReserve}
                   className="w-full bg-[#133C2D] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#0F2D25]"
                 >
-                  Reserve Now
+                  {locale === 'id' ? 'Pesan Sekarang' : 'Reserve Now'}
                 </Button>
               </CardContent>
             </Card>
@@ -350,7 +363,11 @@ export function RoomDetailClient({
         </section>
 
         {/* Guest Reviews */}
-        <RoomReviewsSection roomName={room.name} reviews={reviews} />
+        <RoomReviewsSection
+          roomName={room.name}
+          reviews={reviews}
+          googleReviewUrl={googleReviewUrl}
+        />
 
         {/* Cross-Sell: Explore Other Rooms */}
         {otherRooms.length > 0 && (
@@ -427,16 +444,6 @@ export function RoomDetailClient({
           </div>
         </DialogContent>
       </Dialog>
-
-      <QuickBookModal
-        room={bookingOpen ? bookableRoomItem : null}
-        checkIn={checkIn}
-        checkOut={checkOut}
-        adults={adults}
-        childrenCount={childrenCount}
-        roomsCount={roomsCount}
-        onClose={() => setBookingOpen(false)}
-      />
     </div>
   );
 }

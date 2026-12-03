@@ -98,9 +98,15 @@ export default function PmsRoomsBoardPage() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [bookingRoom, setBookingRoom] = useState<LockedRoomTarget | null>(null);
 
-  const loadRooms = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadRooms = useCallback(async (silent = false) => {
+    if (silent) {
+      window.dispatchEvent(
+        new CustomEvent('paradise:pms-sync', { detail: { syncing: true } })
+      );
+    } else {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetch('/api/pms/rooms', { cache: 'no-store' });
       const data = await res.json();
@@ -108,14 +114,22 @@ export default function PmsRoomsBoardPage() {
       setRooms(data.rooms ?? []);
       setUnassignedConfirmed(data.unassignedConfirmed ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load rooms.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Failed to load rooms.');
+      }
     } finally {
-      setLoading(false);
+      if (silent) {
+        window.dispatchEvent(
+          new CustomEvent('paradise:pms-sync', { detail: { syncing: false } })
+        );
+      } else {
+        setLoading(false);
+      }
     }
   }, []);
 
-  // Automatically refresh room board & unassigned confirmed bookings when LiveSync signals updates
-  useOnDataInvalidated(loadRooms);
+  // Automatically refresh room board & unassigned confirmed bookings silently when LiveSync signals updates
+  useOnDataInvalidated(useCallback(() => loadRooms(true), [loadRooms]));
 
   useEffect(() => {
     let cancelled = false;
@@ -152,7 +166,7 @@ export default function PmsRoomsBoardPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message ?? `HTTP ${res.status}`);
       broadcastParadiseSync('rooms');
-      await loadRooms();
+      await loadRooms(true);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Status update failed.');

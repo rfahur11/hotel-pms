@@ -16,12 +16,14 @@ export interface RoomReviewRow {
   staffScore: number;
   locationScore: number;
   quote: string;
+  quoteEn?: string;
   isVerified: boolean;
 }
 
 interface RoomReviewsSectionProps {
   roomName: string;
   reviews: RoomReviewRow[];
+  googleReviewUrl?: string;
 }
 
 function getInitials(name: string): string {
@@ -34,6 +36,7 @@ function getInitials(name: string): string {
 export function RoomReviewsSection({
   roomName,
   reviews,
+  googleReviewUrl,
 }: RoomReviewsSectionProps) {
   const { locale, t } = useLanguage();
 
@@ -66,7 +69,10 @@ export function RoomReviewsSection({
         </div>
 
         <a
-          href="https://www.google.com/maps/search/?api=1&query=Hotel+Paradise+Sidareja+Cilacap"
+          href={
+            googleReviewUrl ||
+            'https://www.google.com/maps/search/?api=1&query=Hotel+Paradise+Sidareja+Cilacap'
+          }
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
@@ -167,7 +173,9 @@ export function RoomReviewsSection({
                     </div>
 
                     <p className="text-xs leading-6 text-foreground/90">
-                      &ldquo;{rev.quote}&rdquo;
+                      &ldquo;
+                      {locale === 'id' ? rev.quote : rev.quoteEn || rev.quote}
+                      &rdquo;
                     </p>
                   </div>
 

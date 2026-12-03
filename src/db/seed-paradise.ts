@@ -7,6 +7,7 @@ import {
   bookings,
   featuredPackages,
   folios,
+  guestReviews,
   hotelSettings,
   rooms,
   roomTypes,
@@ -590,6 +591,65 @@ async function seedParadise() {
           updatedAt: new Date(),
         },
       });
+  }
+
+  // 7. Seed verified sample room reviews idempotently
+  const existingReviews = await db
+    .select({ id: guestReviews.id, guestName: guestReviews.guestName })
+    .from(guestReviews);
+  const existingReviewNames = new Set(existingReviews.map((r) => r.guestName));
+
+  const roomRows = await db
+    .select({ id: roomTypes.id, slug: roomTypes.slug })
+    .from(roomTypes);
+  const roomIdBySlug = new Map(roomRows.map((r) => [r.slug, r.id]));
+
+  const sampleVerifiedReviews = [
+    {
+      roomTypeId: roomIdBySlug.get('standard-queen') ?? null,
+      guestName: 'Budi Santoso',
+      rating: 5,
+      commentId:
+        'Kamar bersih, parkir langsung di depan pintu kamar sangat praktis untuk perjalanan dinas di Sidareja.',
+      commentEn:
+        'Spotless room with convenient direct front-door parking, ideal for business trips in Sidareja.',
+      visitDate: 'Nov 2026',
+      source: 'DIRECT_STAY' as const,
+      isApproved: true,
+      isFeatured: true,
+    },
+    {
+      roomTypeId: roomIdBySlug.get('deluxe-king') ?? null,
+      guestName: 'Siti Rahmawati',
+      rating: 5,
+      commentId:
+        'Kasur king sangat nyaman, air panas lancar, suasana tenang meski dekat jalan utama.',
+      commentEn:
+        'Very comfortable king bed, reliable hot shower, and quiet courtyard atmosphere near the main road.',
+      visitDate: 'Nov 2026',
+      source: 'GOOGLE' as const,
+      isApproved: true,
+      isFeatured: true,
+    },
+    {
+      roomTypeId: roomIdBySlug.get('executive-suite') ?? null,
+      guestName: 'Hendra Wijaya',
+      rating: 5,
+      commentId:
+        'Suite luas untuk keluarga saat menghadiri resepsi di Aula Ballroom. Sarapan pagi enak dan staf ramah.',
+      commentEn:
+        'Spacious suite for our family attending a reception at Aula Ballroom. Great breakfast and warm staff.',
+      visitDate: 'Okt 2026',
+      source: 'DIRECT_STAY' as const,
+      isApproved: true,
+      isFeatured: true,
+    },
+  ];
+
+  for (const rev of sampleVerifiedReviews) {
+    if (!existingReviewNames.has(rev.guestName)) {
+      await db.insert(guestReviews).values(rev);
+    }
   }
 
   console.log('Hotel Paradise Sidareja seed & cleanup completed.');

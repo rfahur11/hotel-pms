@@ -5,6 +5,7 @@ import {
   bookings,
   folioItems,
   folios,
+  guestReviews,
   payments,
   rooms,
   roomTypes,
@@ -15,6 +16,8 @@ import {
   ValidationError,
 } from '@/lib/errors';
 import { handleApiError } from '@/lib/http';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: NextRequest,
@@ -57,11 +60,16 @@ export async function GET(
         )[0] ?? null
       : null;
 
-    const [folio] = await db
-      .select()
-      .from(folios)
-      .where(eq(folios.bookingId, booking.id));
+    const [folioRows, txPayments, existingReviewRows] = await Promise.all([
+      db.select().from(folios).where(eq(folios.bookingId, booking.id)),
+      db.select().from(payments).where(eq(payments.bookingId, booking.id)),
+      db
+        .select({ id: guestReviews.id })
+        .from(guestReviews)
+        .where(eq(guestReviews.bookingId, booking.id)),
+    ]);
 
+    const folio = folioRows[0];
     const items = folio
       ? await db
           .select()
@@ -69,32 +77,35 @@ export async function GET(
           .where(eq(folioItems.folioId, folio.id))
       : [];
 
-    const txPayments = await db
-      .select()
-      .from(payments)
-      .where(eq(payments.bookingId, booking.id));
-
-    return NextResponse.json({
-      booking: {
-        id: booking.id,
-        bookingCode: booking.bookingCode,
-        status: booking.status,
-        paymentMethod: booking.paymentMethod,
-        paymentStatus: booking.paymentStatus,
-        checkInDate: booking.checkInDate,
-        checkOutDate: booking.checkOutDate,
-        nightsCount: booking.nightsCount,
-        guestsCount: booking.guestsCount,
-        totalAmountCents: booking.totalAmountCents,
-        guestName: booking.guestName,
-        expiresAt: booking.expiresAt,
-        arrivalCutoffAt: booking.arrivalCutoffAt,
-        roomType: roomType ?? null,
-        assignedRoom,
+    return NextResponse.json(
+      {
+        booking: {
+          id: booking.id,
+          bookingCode: booking.bookingCode,
+          status: booking.status,
+          paymentMethod: booking.paymentMethod,
+          paymentStatus: booking.paymentStatus,
+          checkInDate: booking.checkInDate,
+          checkOutDate: booking.checkOutDate,
+          nightsCount: booking.nightsCount,
+          guestsCount: booking.guestsCount,
+          totalAmountCents: booking.totalAmountCents,
+          guestName: booking.guestName,
+          expiresAt: booking.expiresAt,
+          arrivalCutoffAt: booking.arrivalCutoffAt,
+          roomType: roomType ?? null,
+          assignedRoom,
+        },
+        hasReview: existingReviewRows.length > 0,
+        folio: folio ? { ...folio, items } : null,
+        payments: txPayments,
       },
-      folio: folio ? { ...folio, items } : null,
-      payments: txPayments,
-    });
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    );
   } catch (err) {
     return handleApiError(err);
   }

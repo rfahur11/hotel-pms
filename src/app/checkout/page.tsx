@@ -21,21 +21,32 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrencyIDR } from '@/lib/format';
-import { saveRecentBooking } from '@/lib/i18n';
+import { saveRecentBooking, useLanguage } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { broadcastParadiseSync } from '@/lib/broadcast';
 
 function CheckoutForm() {
   const router = useRouter();
   const sp = useSearchParams();
+  const { locale } = useLanguage();
+  const isId = locale === 'id';
 
   const roomTypeId = Number(sp.get('roomTypeId') ?? '0');
-  const roomName = sp.get('roomName') ?? 'Selected Room';
+  const roomName =
+    sp.get('roomName') ?? (isId ? 'Kamar Pilihan' : 'Selected Room');
   const checkInDate = sp.get('checkIn') ?? '';
   const checkOutDate = sp.get('checkOut') ?? '';
   const guestsCount = Number(sp.get('guests') ?? '1');
-  const nightsCount = Number(sp.get('nights') ?? '1');
+  const roomsCount = Math.max(1, Number(sp.get('rooms') ?? '1'));
+  const nightsCount = Math.max(1, Number(sp.get('nights') ?? '1'));
   const totalAmount = Number(sp.get('total') ?? '0');
+  const rateParam = Number(sp.get('rate') ?? '0');
+  const unitRate =
+    rateParam > 0
+      ? rateParam
+      : totalAmount > 0
+        ? Math.round(totalAmount / Math.max(1, nightsCount * roomsCount))
+        : 0;
 
   const idempotencyKeyRef = useRef<string | null>(null);
 
@@ -52,7 +63,9 @@ function CheckoutForm() {
     return (
       <Card>
         <CardContent className="p-8 text-center text-sm text-muted-foreground">
-          Missing reservation parameters. Start from the room availability search.
+          {isId
+            ? 'Parameter reservasi tidak lengkap. Silakan mulai dari pencarian ketersediaan kamar.'
+            : 'Missing reservation parameters. Start from the room availability search.'}
         </CardContent>
       </Card>
     );
@@ -60,6 +73,7 @@ function CheckoutForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
 
@@ -84,7 +98,12 @@ function CheckoutForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.message ?? `Booking failed (HTTP ${res.status})`);
+        throw new Error(
+          data?.message ??
+            (isId
+              ? `Pemesanan gagal (HTTP ${res.status})`
+              : `Booking failed (HTTP ${res.status})`)
+        );
       }
       broadcastParadiseSync('booking');
       saveRecentBooking({
@@ -97,19 +116,35 @@ function CheckoutForm() {
         )}`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Booking submission failed.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isId
+            ? 'Gagal memproses reservasi.'
+            : 'Booking submission failed.'
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
+  const nightLabel = isId
+    ? 'malam'
+    : nightsCount === 1
+      ? 'night'
+      : 'nights';
+
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <Card className="lg:col-span-7">
         <CardHeader>
-          <CardTitle className="font-serif text-2xl">Guest Details</CardTitle>
+          <CardTitle className="font-serif text-2xl">
+            {isId ? 'Detail Tamu' : 'Guest Details'}
+          </CardTitle>
           <CardDescription>
-            Exact room number is assigned by the front desk upon check-in.
+            {isId
+              ? 'Nomor kamar fisik akan disiapkan oleh resepsionis saat check-in.'
+              : 'Exact room number is assigned by the front desk upon check-in.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -123,7 +158,9 @@ function CheckoutForm() {
 
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="guest-name">Full Name</Label>
+                <Label htmlFor="guest-name">
+                  {isId ? 'Nama Lengkap' : 'Full Name'}
+                </Label>
                 <Input
                   id="guest-name"
                   type="text"
@@ -137,7 +174,9 @@ function CheckoutForm() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="guest-email">Email Address</Label>
+                  <Label htmlFor="guest-email">
+                    {isId ? 'Alamat Email' : 'Email Address'}
+                  </Label>
                   <Input
                     id="guest-email"
                     type="email"
@@ -149,7 +188,9 @@ function CheckoutForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="guest-phone">Phone Number</Label>
+                  <Label htmlFor="guest-phone">
+                    {isId ? 'Nomor WhatsApp' : 'Phone Number'}
+                  </Label>
                   <Input
                     id="guest-phone"
                     type="tel"
@@ -165,7 +206,7 @@ function CheckoutForm() {
             </div>
 
             <div className="space-y-3">
-              <Label>Payment Method</Label>
+              <Label>{isId ? 'Metode Pembayaran' : 'Payment Method'}</Label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -179,10 +220,12 @@ function CheckoutForm() {
                 >
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <Building2 className="h-4 w-4" />
-                    Pay at Hotel
+                    {isId ? 'Bayar di Hotel' : 'Pay at Hotel'}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Confirmed immediately. Settle Cash, EDC, or QRIS at check-in.
+                    {isId
+                      ? 'Terkonfirmasi langsung. Bayar tunai, EDC, atau QRIS saat check-in.'
+                      : 'Confirmed immediately. Settle via Cash, EDC, or QRIS at check-in.'}
                   </p>
                 </button>
 
@@ -198,10 +241,12 @@ function CheckoutForm() {
                 >
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <CreditCard className="h-4 w-4" />
-                    Online Payment
+                    {isId ? 'Pembayaran Online' : 'Online Payment'}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    15-minute inventory hold while waiting for gateway webhook.
+                    {isId
+                      ? 'Kamar ditahan 15 menit untuk Anda selagi menyelesaikan pembayaran.'
+                      : '15-minute room hold while you complete your online payment.'}
                   </p>
                 </button>
               </div>
@@ -214,7 +259,17 @@ function CheckoutForm() {
               className="w-full gap-2"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting ? 'Confirming Reservation...' : 'Confirm Reservation'}
+              {submitting
+                ? isId
+                  ? 'Memproses Pesanan...'
+                  : 'Confirming Reservation...'
+                : paymentMethod === 'ONLINE'
+                  ? isId
+                    ? 'Lanjut ke Pembayaran'
+                    : 'Continue to Payment'
+                  : isId
+                    ? 'Konfirmasi Pesanan'
+                    : 'Confirm Reservation'}
             </Button>
           </form>
         </CardContent>
@@ -222,12 +277,16 @@ function CheckoutForm() {
 
       <Card className="h-fit lg:col-span-5">
         <CardHeader>
-          <CardTitle className="font-serif text-xl">Stay Summary</CardTitle>
+          <CardTitle className="font-serif text-xl">
+            {isId ? 'Ringkasan Menginap' : 'Stay Summary'}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Room Type</dt>
+              <dt className="text-muted-foreground">
+                {isId ? 'Tipe Kamar' : 'Room Type'}
+              </dt>
               <dd className="font-medium">{roomName}</dd>
             </div>
             <div className="flex justify-between">
@@ -239,11 +298,30 @@ function CheckoutForm() {
               <dd className="font-mono">{checkOutDate}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Duration</dt>
-              <dd className="font-mono">{nightsCount} nights</dd>
+              <dt className="text-muted-foreground">
+                {isId ? 'Durasi' : 'Duration'}
+              </dt>
+              <dd className="font-mono">
+                {nightsCount} {nightLabel}
+              </dd>
             </div>
+            {unitRate > 0 && (
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <dt>
+                  {formatCurrencyIDR(unitRate)} × {nightsCount} {nightLabel}
+                  {roomsCount > 1
+                    ? ` × ${roomsCount} ${isId ? 'kamar' : 'rooms'}`
+                    : ''}
+                </dt>
+                <dd className="font-mono text-foreground">
+                  {formatCurrencyIDR(totalAmount)}
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-border pt-3">
-              <dt className="font-semibold">Estimated Total</dt>
+              <dt className="font-semibold">
+                {isId ? 'Total Pembayaran' : 'Total Payment'}
+              </dt>
               <dd className="font-mono text-base font-semibold">
                 {formatCurrencyIDR(totalAmount)}
               </dd>
@@ -251,7 +329,11 @@ function CheckoutForm() {
           </dl>
           <div className="mt-5 flex items-center gap-2 rounded-lg bg-secondary p-3 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
-            <span>Protected by transactional room-lock & idempotency guard.</span>
+            <span>
+              {isId
+                ? 'Kamar dikunci instan untuk Anda · Tanpa biaya tersembunyi'
+                : 'Instant room lock guaranteed · No hidden fees'}
+            </span>
           </div>
         </CardContent>
       </Card>

@@ -37,13 +37,21 @@ import { useLanguage } from '@/lib/i18n';
 
 interface CuratedReviewRow {
   id: number;
+  roomTypeId: number | null;
+  bookingId: number | null;
   guestName: string;
   rating: number;
   commentId: string;
   commentEn: string;
   visitDate: string;
-  source: 'GOOGLE' | 'DIRECT';
+  source: 'GOOGLE' | 'DIRECT' | 'DIRECT_STAY';
+  isApproved: boolean;
   isFeatured: boolean;
+}
+
+interface RoomTypeOption {
+  id: number;
+  name: string;
 }
 
 interface SyncSummary {
@@ -64,6 +72,7 @@ export function GoogleReviewsSettingsSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [summary, setSummary] = useState<SyncSummary | null>(null);
   const [reviews, setReviews] = useState<CuratedReviewRow[]>([]);
+  const [roomTypes, setRoomTypes] = useState<RoomTypeOption[]>([]);
   const [syncing, setSyncing] = useState(false);
 
   // Add curated review modal
@@ -72,6 +81,7 @@ export function GoogleReviewsSettingsSection() {
   const [rating, setRating] = useState('5');
   const [visitDate, setVisitDate] = useState('Nov 2026');
   const [source, setSource] = useState<'GOOGLE' | 'DIRECT'>('GOOGLE');
+  const [modalRoomTypeId, setModalRoomTypeId] = useState<string>('ALL');
   const [commentId, setCommentId] = useState('');
   const [commentEn, setCommentEn] = useState('');
   const [savingReview, setSavingReview] = useState(false);
@@ -85,6 +95,7 @@ export function GoogleReviewsSettingsSection() {
       if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
       setSummary(json.summary ?? null);
       setReviews(json.reviews ?? []);
+      setRoomTypes(json.roomTypes ?? []);
     } catch (err) {
       setError(
         err instanceof Error
@@ -108,6 +119,7 @@ export function GoogleReviewsSettingsSection() {
         if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
         setSummary(json.summary ?? null);
         setReviews(json.reviews ?? []);
+        setRoomTypes(json.roomTypes ?? []);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -178,12 +190,14 @@ export function GoogleReviewsSettingsSection() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          roomTypeId: modalRoomTypeId === 'ALL' ? null : Number(modalRoomTypeId),
           guestName,
           rating: Number(rating),
           visitDate,
           source,
           commentId,
           commentEn,
+          isApproved: true,
           isFeatured: true,
         }),
       });
@@ -192,6 +206,7 @@ export function GoogleReviewsSettingsSection() {
       setModalOpen(false);
       setGuestName('');
       setRating('5');
+      setModalRoomTypeId('ALL');
       setCommentId('');
       setCommentEn('');
       setNotice(
@@ -203,6 +218,61 @@ export function GoogleReviewsSettingsSection() {
       setFormError(err instanceof Error ? err.message : 'Failed to save review.');
     } finally {
       setSavingReview(false);
+    }
+  }
+
+  async function handleToggleApproved(r: CuratedReviewRow) {
+    setError(null);
+    const nextApproved = !r.isApproved;
+    try {
+      const res = await fetch(`/api/pms/reviews/${r.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isApproved: nextApproved,
+          isFeatured: nextApproved ? true : r.isFeatured,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
+      setReviews((prev) =>
+        prev.map((item) =>
+          item.id === r.id
+            ? {
+                ...item,
+                isApproved: nextApproved,
+                isFeatured: nextApproved ? true : item.isFeatured,
+              }
+            : item
+        )
+      );
+      broadcastParadiseSync('settings');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed.');
+    }
+  }
+
+  async function handleAssignRoomType(
+    r: CuratedReviewRow,
+    nextRoomTypeId: number | null
+  ) {
+    setError(null);
+    try {
+      const res = await fetch(`/api/pms/reviews/${r.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomTypeId: nextRoomTypeId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.message ?? `HTTP ${res.status}`);
+      setReviews((prev) =>
+        prev.map((item) =>
+          item.id === r.id ? { ...item, roomTypeId: nextRoomTypeId } : item
+        )
+      );
+      broadcastParadiseSync('settings');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Room assignment failed.');
     }
   }
 
@@ -396,6 +466,14 @@ export function GoogleReviewsSettingsSection() {
                     >
                       {r.source}
                     </Badge>
+                    {!r.isApproved && (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-300 bg-amber-50 text-[11px] text-amber-800"
+                      >
+                        {isId ? 'Menunggu Verifikasi' : 'Pending'}
+                      </Badge>
+                    )}
                     <span className="text-[11px] text-slate-500">
                       {r.visitDate}
                     </span>
@@ -405,7 +483,47 @@ export function GoogleReviewsSettingsSection() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    aria-label={isId ? 'Tetapkan kamar' : 'Assign room type'}
+                    value={r.roomTypeId ? String(r.roomTypeId) : ''}
+                    onChange={(e) =>
+                      void handleAssignRoomType(
+                        r,
+                        e.target.value ? Number(e.target.value) : null
+                      )
+                    }
+                    className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700"
+                  >
+                    <option value="">
+                      {isId ? 'Semua Kamar' : 'All Rooms'}
+                    </option>
+                    {roomTypes.map((rt) => (
+                      <option key={rt.id} value={rt.id}>
+                        {rt.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleToggleApproved(r)}
+                    className={
+                      r.isApproved
+                        ? 'h-8 gap-1 border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100'
+                        : 'h-8 gap-1 border-amber-300 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100'
+                    }
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {r.isApproved
+                      ? isId
+                        ? 'Disetujui'
+                        : 'Approved'
+                      : isId
+                        ? 'Setujui'
+                        : 'Approve'}
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
@@ -486,6 +604,26 @@ export function GoogleReviewsSettingsSection() {
                   placeholder="Nov 2026"
                 />
               </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rev-room-type">
+                {isId ? 'Tipe Kamar' : 'Room Type'}
+              </Label>
+              <select
+                id="rev-room-type"
+                value={modalRoomTypeId}
+                onChange={(e) => setModalRoomTypeId(e.target.value)}
+                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900"
+              >
+                <option value="ALL">
+                  {isId ? 'Semua Kamar (Umum)' : 'All Rooms (General)'}
+                </option>
+                {roomTypes.map((rt) => (
+                  <option key={rt.id} value={rt.id}>
+                    {rt.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

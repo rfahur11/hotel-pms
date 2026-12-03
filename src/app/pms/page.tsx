@@ -83,9 +83,15 @@ export default function PmsDashboardPage() {
   const [googleReviewUrl, setGoogleReviewUrl] = useState<string>('');
   const [hotelName, setHotelName] = useState<string>('Hotel Paradise Sidareja');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = useCallback(async (silent = false) => {
+    if (silent) {
+      window.dispatchEvent(
+        new CustomEvent('paradise:pms-sync', { detail: { syncing: true } })
+      );
+    } else {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [bRes, rRes, sRes] = await Promise.all([
         fetch('/api/pms/bookings', { cache: 'no-store' }),
@@ -104,14 +110,22 @@ export default function PmsDashboardPage() {
         if (sJson.settings.hotelName) setHotelName(sJson.settings.hotelName);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load PMS data.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Failed to load PMS data.');
+      }
     } finally {
-      setLoading(false);
+      if (silent) {
+        window.dispatchEvent(
+          new CustomEvent('paradise:pms-sync', { detail: { syncing: false } })
+        );
+      } else {
+        setLoading(false);
+      }
     }
   }, []);
 
-  // Automatically refresh live bookings when Smart Delta-Sync or cross-tab broadcast fires
-  useOnDataInvalidated(loadData);
+  // Automatically refresh live bookings silently when Smart Delta-Sync or cross-tab broadcast fires
+  useOnDataInvalidated(useCallback(() => loadData(true), [loadData]));
 
   useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {

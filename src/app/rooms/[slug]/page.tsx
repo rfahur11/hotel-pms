@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { RoomDetailClient } from '@/components/RoomDetailClient';
 import { db } from '@/db';
-import { roomReviews, roomTypes } from '@/db/schema';
+import { guestReviews, roomReviews, roomTypes } from '@/db/schema';
+import { getHotelSettings } from '@/services/settings';
 
 type ParamsPromise = Promise<{ slug: string }>;
 type SearchParamsPromise = Promise<{
@@ -55,41 +56,79 @@ async function RoomDetailLoader({
     notFound();
   }
 
-  const [otherRooms, reviews] = await Promise.all([
-    db
-      .select({
-        id: roomTypes.id,
-        slug: roomTypes.slug,
-        name: roomTypes.name,
-        description: roomTypes.description,
-        baseRateCents: roomTypes.baseRateCents,
-        sizeSqm: roomTypes.sizeSqm,
-        bedType: roomTypes.bedType,
-        maxGuests: roomTypes.maxGuests,
-        amenities: roomTypes.amenities,
-        images: roomTypes.images,
-      })
-      .from(roomTypes)
-      .where(and(ne(roomTypes.id, room.id), eq(roomTypes.isActive, true)))
-      .orderBy(asc(roomTypes.baseRateCents)),
-    db
-      .select({
-        id: roomReviews.id,
-        guestName: roomReviews.guestName,
-        stayType: roomReviews.stayType,
-        stayDate: roomReviews.stayDate,
-        rating: roomReviews.rating,
-        cleanlinessScore: roomReviews.cleanlinessScore,
-        comfortScore: roomReviews.comfortScore,
-        staffScore: roomReviews.staffScore,
-        locationScore: roomReviews.locationScore,
-        quote: roomReviews.quote,
-        isVerified: roomReviews.isVerified,
-      })
-      .from(roomReviews)
-      .where(eq(roomReviews.roomTypeId, room.id))
-      .orderBy(desc(roomReviews.id)),
-  ]);
+  const [otherRooms, legacyReviews, verifiedGuestReviews, settings] =
+    await Promise.all([
+      db
+        .select({
+          id: roomTypes.id,
+          slug: roomTypes.slug,
+          name: roomTypes.name,
+          description: roomTypes.description,
+          baseRateCents: roomTypes.baseRateCents,
+          sizeSqm: roomTypes.sizeSqm,
+          bedType: roomTypes.bedType,
+          maxGuests: roomTypes.maxGuests,
+          amenities: roomTypes.amenities,
+          images: roomTypes.images,
+        })
+        .from(roomTypes)
+        .where(and(ne(roomTypes.id, room.id), eq(roomTypes.isActive, true)))
+        .orderBy(asc(roomTypes.baseRateCents)),
+      db
+        .select({
+          id: roomReviews.id,
+          guestName: roomReviews.guestName,
+          stayType: roomReviews.stayType,
+          stayDate: roomReviews.stayDate,
+          rating: roomReviews.rating,
+          cleanlinessScore: roomReviews.cleanlinessScore,
+          comfortScore: roomReviews.comfortScore,
+          staffScore: roomReviews.staffScore,
+          locationScore: roomReviews.locationScore,
+          quote: roomReviews.quote,
+          isVerified: roomReviews.isVerified,
+        })
+        .from(roomReviews)
+        .where(eq(roomReviews.roomTypeId, room.id))
+        .orderBy(desc(roomReviews.id)),
+      db
+        .select({
+          id: guestReviews.id,
+          guestName: guestReviews.guestName,
+          rating: guestReviews.rating,
+          commentId: guestReviews.commentId,
+          commentEn: guestReviews.commentEn,
+          visitDate: guestReviews.visitDate,
+          source: guestReviews.source,
+        })
+        .from(guestReviews)
+        .where(
+          and(
+            eq(guestReviews.roomTypeId, room.id),
+            eq(guestReviews.isApproved, true)
+          )
+        )
+        .orderBy(desc(guestReviews.id)),
+      getHotelSettings(),
+    ]);
+
+  const reviews = [
+    ...verifiedGuestReviews.map((r) => ({
+      id: 100_000 + r.id,
+      guestName: r.guestName,
+      stayType: r.source === 'GOOGLE' ? 'Google Review' : 'Verified Stay',
+      stayDate: r.visitDate,
+      rating: r.rating,
+      cleanlinessScore: r.rating,
+      comfortScore: r.rating,
+      staffScore: r.rating,
+      locationScore: r.rating,
+      quote: r.commentId,
+      quoteEn: r.commentEn || r.commentId,
+      isVerified: true,
+    })),
+    ...legacyReviews,
+  ];
 
   const adults = Math.min(20, Math.max(1, Number(sp.adults) || 2));
   const childrenCount = Math.min(10, Math.max(0, Number(sp.children) || 0));
@@ -100,6 +139,7 @@ async function RoomDetailLoader({
       room={room}
       otherRooms={otherRooms}
       reviews={reviews}
+      googleReviewUrl={settings?.googleReviewUrl ?? ''}
       initialCheckIn={sp.checkIn}
       initialCheckOut={sp.checkOut}
       initialAdults={adults}

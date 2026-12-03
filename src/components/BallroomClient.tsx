@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Compass,
+  Loader2,
   Maximize2,
   Mic2,
   MoveVertical,
@@ -582,8 +583,16 @@ export function BallroomClient({
                     tokens.primaryBtn,
                   )}
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  {submitting ? '...' : t.ballroom.sendInquiry}
+                  {submitting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  {submitting
+                    ? locale === 'id'
+                      ? 'Mengirim...'
+                      : 'Sending...'
+                    : t.ballroom.sendInquiry}
                 </Button>
               </form>
             </div>
