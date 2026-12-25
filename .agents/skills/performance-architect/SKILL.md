@@ -1,10 +1,10 @@
 ---
 name: performance-architect
 description: >-
-  Enforces Lighthouse 90+ web performance, zero sequential DB waterfalls,
-  narrow Drizzle/SQL projections, database index coverage, CLS-free responsive
-  images, leaf-level client boundaries, dynamic lazy-loading of heavy modals,
-  and SEO/compression hygiene across Next.js + PostgreSQL applications.
+  Enforces Lighthouse 90+ web performance, zero sequential DB waterfalls (Promise.all),
+  narrow Drizzle/SQL projections, database index coverage, CLS-free next/image responsive
+  images, leaf-level client boundaries, dynamic lazy-loading, and SEO hygiene across Next.js + PostgreSQL.
+  Trigger whenever creating or modifying any page, API route, Drizzle schema/query, upload route, or UI component in hotel-pms.
 ---
 
 # Performance Architect Protocol (Lighthouse 90+ Gate)

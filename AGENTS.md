@@ -8,14 +8,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Mandatory Performance Rule (`performance-architect`)
+# Hotel PMS — Project Rules
 
-- Before implementing or modifying any page, API route, database query, or UI component, **read and follow `.agent/skills/performance-architect/SKILL.md`**.
-- Enforce: `Promise.all` parallel DB queries, narrow Drizzle `select` projections, index coverage on filter/sort columns in `src/db/schema.ts`, zero Base64 blobs in DB queries, `next/image` with `priority` on LCP hero images and fixed `aspect-*` containers, leaf-level `'use client'` boundaries, and `next/dynamic` lazy loading for heavy modals/viewers.
-- Always run `npm run build` as a performance & bundle sanity check before finishing any task.
+- **Stack**: Next.js (App Router), React, TypeScript, Drizzle ORM, PostgreSQL (Neon), `@netlify/blobs`, Vitest.
+- **Commands**: `npm run dev` | `npx tsc --noEmit` | `npm run lint` | `npm run build` | `npm test` | `npm run db:generate` | `npm run db:migrate`.
+- **Git Sandbox Proxy Rule**: Sandbox shells may inject `HTTP_PROXY`/`HTTPS_PROXY` causing Windows Schannel TLS errors on push. Never commit stray `pnpm-lock.yaml`; clear proxy env vars when pushing (`HTTP_PROXY= HTTPS_PROXY= git push`) or prompt user to push locally.
 
-## Git Workflow & Sandbox Proxy Rule
+## Skill Auto-Routing
+| Skill | Trigger Keywords | Path |
+| :--- | :--- | :--- |
+| `performance-architect` | page, API route, Drizzle query, schema index, `next/image`, upload, modal, Lighthouse | `.agents/skills/performance-architect/SKILL.md` |
 
-- The agent sandbox shell may inject `HTTP_PROXY` / `HTTPS_PROXY` (`127.0.0.1:54030`), which triggers `schannel: SEC_E_UNTRUSTED_ROOT` when Git on Windows connects to `https://github.com/...`.
-- Always run `npx tsc --noEmit`, `npm run lint`, and `npm run build` before committing, and stage/create clean local commits (never commit stray `pnpm-lock.yaml` or `pnpm-workspace.yaml` when `package-lock.json` is the primary lockfile).
-- When pushing, bypass sandbox proxy env vars if permitted (`HTTP_PROXY= HTTPS_PROXY= git push`) or prompt the user to run `git push origin main` from their local terminal if outbound TLS is blocked in the sandbox.
+> Update this Skill Auto-Routing table whenever adding or modifying a skill in `.agents/skills/`.
